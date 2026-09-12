@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useTeacherAuth } from "@/contexts/teacher-auth";
 import { PageHeader, apiErrorMessage } from "./teacher-shell";
+import { AttentionSettingsCard } from "./attention-settings";
 import { authApi } from "@/lib/api-client";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -73,10 +74,14 @@ export default function SettingsView() {
     <div>
       <PageHeader
         title="Settings"
-        description="Manage your teacher account."
+        description="Manage your teacher account and tune the dashboard's coaching signals."
       />
 
-      <div className="grid max-w-4xl gap-6 lg:grid-cols-2">
+      <div className="max-w-4xl">
+        <AttentionSettingsCard />
+      </div>
+
+      <div className="mt-6 grid max-w-4xl gap-6 lg:grid-cols-2">
         {/* Change password */}
         <Card>
           <CardHeader className="pb-3">

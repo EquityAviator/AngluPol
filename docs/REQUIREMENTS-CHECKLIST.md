@@ -227,3 +227,53 @@ Status legend: ✅ implemented & verified · 🟡 implemented with documented li
 - Digest dropdown: labeled menu group with calendar icon, per-window
   "weekly/biweekly/monthly" hints, emerald outline trigger consistent with the
   leaderboard card.
+
+### Round 12 — tunable coaching thresholds + session management + nudge action
+
+**Status assessment / QA:**
+- All services healthy (:3000 next-server, :3003 realtime, :81 Caddy gateway);
+  tsc 0 errors in src/, eslint 0; browser sweep: home → teacher login →
+  dashboard (KPIs / needs-attention / heatmap / accuracy strip / pipeline /
+  live sessions) → student dashboards → practice dialog (scope counts intact)
+  → flashcards loop (flip → grade → counters) — no regressions.
+- QA observation turned into this round's feature work: the live-sessions list
+  accumulates stale idle sessions (20 at QA time) with no teacher-side way to
+  close them.
+
+**New features:**
+- **Per-teacher coaching thresholds** — new `TeacherSettings` table (JSON-in-
+  String, Postgres-portable) + `GET/PUT /api/teacher/settings/attention`
+  (zod-validated, clamped 30–90 % / 3–20 answers / 5–100 words); the
+  attention feed reads through `getAttentionConfig()` so tuned values always
+  match the computed signals; response now carries the `thresholds` used.
+  Settings view gains a "Coaching signals" card: three sliders sharing ranges
+  with the server, live value pills (emerald when dirty), a preview strip
+  that applies the draft to the live feed ("1 student is flagged: Bartek
+  Nowak"), Save / Reset-to-defaults, `custom` chip when values differ from
+  defaults.
+- **Teacher session close** — `POST /api/teacher/sessions/:id/close` marks an
+  ACTIVE/PAUSED session ABANDONED (events preserved; 404 unknown, 409 already
+  closed); live-sessions rows get a hover-revealed × button with a confirm
+  dialog ("nothing is deleted, but the student can't resume this run"),
+  success toast and automatic dashboard refresh.
+- **Nudge quick action** — every "Needs attention" row carries a hover-visible
+  send button: confirm dialog explains the old link stops working, then mints
+  a fresh private URL and copies it to the clipboard ("Fresh link copied for
+  Bartek — paste it into a message"), with a graceful fallback toast when the
+  clipboard is blocked.
+
+**Styling details:**
+- Slider rows: emerald thumbs via `[&_[role=slider]]` arbitrary variants,
+  `focus-within` card accent, min/max micro-labels, pill suffix spacing.
+- Hover-revealed icon buttons (close = rose tint, nudge = emerald tint) with
+  focus-visible fallbacks for keyboard users.
+- `custom` amber chip, gradient preview strip with gauge icon, staggered
+  `elp-rise`/`elp-pop` entrances retained; dark + light verified by
+  screenshot; 375px sweep clean (settings + dashboard scrollWidth = 375).
+
+**Verification:** PUT invalid → 422 with per-field issue; unauth → 401;
+close flow 200 → 409 on repeat → 404 unknown (curl); browser-verified save →
+attention feed thresholds change, reset restores 60/5/15; close removes the
+row and refreshes the dashboard; nudge dialog cancel + generate paths both
+exercised; Bartek's demo link regenerated and `data/processed/demo-links.json`
+updated.

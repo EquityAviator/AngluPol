@@ -22,6 +22,7 @@ import {
   Target,
   Trophy,
   Users,
+  X,
   XCircle,
   type LucideIcon,
 } from "lucide-react";
@@ -34,7 +35,18 @@ import { cn } from "@/lib/utils";
 import { BarList, EmptyState, ErrorBlock, LoadingBlock, StatCard, formatRelative } from "@/components/shared/ui-bits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageHeader, useAsyncData } from "./teacher-shell";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+import { PageHeader, apiErrorMessage, useAsyncData } from "./teacher-shell";
 import { ClassHeatmap } from "./class-heatmap";
 import { ActivityAccuracyStrip } from "./activity-accuracy";
 import { ClassLeaderboard } from "./class-leaderboard";
@@ -75,12 +87,32 @@ function eventIcon(type: string, correct: boolean | null): { Icon: LucideIcon; c
 // a session counts as "live" only if the student interacted within this window
 // (shared constant — see src/lib/ui-config.ts)
 
-function LiveSessionsCard({ data }: { data: DashboardData | null }) {
+function LiveSessionsCard({ data, onChanged }: { data: DashboardData | null; onChanged?: () => void }) {
+  const { toast } = useToast();
+  const [closingId, setClosingId] = useState<string | null>(null);
+  const [closingBusy, setClosingBusy] = useState(false);
   const sessions = data?.activeSessions ?? [];
   const now = Date.now();
   const live = sessions.filter((s) => now - new Date(s.updatedAt).getTime() < LIVE_WINDOW_MS);
   const idle = sessions.filter((s) => now - new Date(s.updatedAt).getTime() >= LIVE_WINDOW_MS);
   const liveCount = live.length;
+  const closingSession = sessions.find((s) => s.id === closingId) ?? null;
+
+  const confirmClose = async () => {
+    if (!closingId) return;
+    setClosingBusy(true);
+    try {
+      await dashboardApi.closeSession(closingId);
+      toast({ title: "Session closed", description: "The student will see it as finished and can start fresh anytime." });
+      setClosingId(null);
+      onChanged?.();
+    } catch (err) {
+      toast({ title: "Could not close session", description: apiErrorMessage(err), variant: "destructive" });
+    } finally {
+      setClosingBusy(false);
+    }
+  };
+
   return (
     <Card>
       <CardHeader className="pb-3">
@@ -106,7 +138,8 @@ function LiveSessionsCard({ data }: { data: DashboardData | null }) {
           )}
         </CardTitle>
         <CardDescription>
-          Currently working or unfinished — idle sessions stay resumable for students.
+          Currently working or unfinished — idle sessions stay resumable. Hover a row and use × to close it for the
+          student.
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-0">
@@ -118,12 +151,12 @@ function LiveSessionsCard({ data }: { data: DashboardData | null }) {
               const isLive = now - new Date(s.updatedAt).getTime() < LIVE_WINDOW_MS;
               const idleMins = Math.floor((now - new Date(s.updatedAt).getTime()) / 60000);
               return (
-                <li key={s.id}>
+                <li key={s.id} className="group/item flex items-center gap-0.5">
                   <button
                     type="button"
                     onClick={() => navigate(`/teacher/monitor/${s.id}`)}
                     className={cn(
-                      "flex min-h-10 w-full items-center gap-3 rounded-lg border border-transparent px-2 py-2 text-left transition-colors hover:border-border hover:bg-accent",
+                      "flex min-h-10 min-w-0 flex-1 items-center gap-3 rounded-lg border border-transparent px-2 py-2 text-left transition-colors hover:border-border hover:bg-accent",
                       !isLive && "opacity-70",
                     )}
                     aria-label={`Watch session of ${s.studentName}${isLive ? "" : ` (idle ${formatIdle(idleMins)})`}`}
@@ -151,11 +184,46 @@ function LiveSessionsCard({ data }: { data: DashboardData | null }) {
                       {isLive ? formatRelative(s.startedAt) : `idle ${formatIdle(idleMins)}`}
                     </span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setClosingId(s.id)}
+                    className="elp-pop flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 opacity-0 transition-all hover:bg-rose-50 hover:text-rose-600 focus-visible:opacity-100 group-hover/item:opacity-100 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
+                    aria-label={`Close ${s.studentName}'s ${ACTIVITY_LABELS[s.type] ?? s.type} session`}
+                    title="Close this session for the student"
+                  >
+                    <X className="size-4" aria-hidden />
+                  </button>
                 </li>
               );
             })}
           </ul>
         )}
+
+        <AlertDialog open={closingId !== null} onOpenChange={(open) => !open && setClosingId(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Close this session?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {closingSession
+                  ? `${closingSession.studentName}'s ${ACTIVITY_LABELS[closingSession.type] ?? closingSession.type} session will be marked finished. Nothing is deleted — answers and events stay on their profile — but they can't resume this run.`
+                  : ""}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="h-10">Keep it</AlertDialogCancel>
+              <AlertDialogAction
+                className="h-10 bg-rose-600 text-white hover:bg-rose-700"
+                disabled={closingBusy}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void confirmClose();
+                }}
+              >
+                {closingBusy ? "Closing…" : "Close session"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </CardContent>
     </Card>
   );
@@ -361,7 +429,7 @@ export default function DashboardView() {
       {/* Live sessions + recent events — [&>*]:min-w-0 lets grid tracks shrink
           below the rows' intrinsic min-content on narrow screens (375px QA fix) */}
       <div className="mt-6 grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
-        <LiveSessionsCard data={d} />
+        <LiveSessionsCard data={d} onChanged={dashboard.reload} />
         <RecentEventsCard data={d} />
       </div>
 

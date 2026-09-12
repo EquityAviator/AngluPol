@@ -1,22 +1,24 @@
-// Teacher "Needs attention" feed (round 11) — turns the same aggregates the
-// leaderboard/heatmap use into actionable coaching signals, so the dashboard
-// answers "who needs me today?" instead of only "who is on top?".
+// Teacher "Needs attention" feed (round 11; thresholds tunable since round 12)
+// — turns the same aggregates the leaderboard/heatmap use into actionable
+// coaching signals, so the dashboard answers "who needs me today?" instead of
+// only "who is on top?".
 //
 // Signals (each student can carry several; sorted by severity, then name):
-//  • STRUGGLING     — window accuracy < 60% over ≥ 5 graded answers  (high)
+//  • STRUGGLING     — window accuracy < struggleAccuracy over ≥ struggleMinAnswers
+//                     graded answers                                 (high)
 //  • GONE_QUIET     — active student with no graded answers in the
 //                     window AND no access in it                     (high)
 //  • STREAK_AT_RISK — has a streak but has not studied today         (medium)
-//  • DUE_BACKLOG    — ≥ DUE_BACKLOG_MIN words due right now          (medium)
+//  • DUE_BACKLOG    — ≥ dueBacklogMin words due right now            (medium)
+//
+// Thresholds come from the teacher's saved config (Settings → Coaching
+// signals); defaults live in src/lib/attention-config.ts.
 //
 // Pure read model: teacher-only, no tokens, no answer-key material.
 
 import { NextRequest } from "next/server";
 import { db, jsonOk, handleApiError, requireTeacher } from "@/lib/api-utils";
-
-const STRUGGLE_ACCURACY = 60;
-const STRUGGLE_MIN_ANSWERS = 5;
-const DUE_BACKLOG_MIN = 15;
+import { getAttentionConfig } from "@/lib/attention-config";
 
 export type AttentionSeverity = "high" | "medium";
 export type AttentionKind = "STRUGGLING" | "GONE_QUIET" | "STREAK_AT_RISK" | "DUE_BACKLOG";
@@ -38,6 +40,7 @@ export interface AttentionRow {
 export interface AttentionResponse {
   generatedAt: string;
   days: number;
+  thresholds: { struggleAccuracy: number; struggleMinAnswers: number; dueBacklogMin: number };
   rows: AttentionRow[];
 }
 
@@ -51,7 +54,9 @@ const KIND_ORDER: Record<AttentionKind, number> = {
 
 export async function GET(req: NextRequest) {
   try {
-    await requireTeacher(req);
+    const teacher = await requireTeacher(req);
+    const thresholds = await getAttentionConfig(teacher.teacherId);
+    const { struggleAccuracy: STRUGGLE_ACCURACY, struggleMinAnswers: STRUGGLE_MIN_ANSWERS, dueBacklogMin: DUE_BACKLOG_MIN } = thresholds;
 
     const url = new URL(req.url);
     const days = Math.min(30, Math.max(3, Number(url.searchParams.get("days") ?? 7) || 7));
@@ -171,7 +176,7 @@ export async function GET(req: NextRequest) {
       return wx - wy || x.name.localeCompare(y.name);
     });
 
-    return jsonOk({ generatedAt: now.toISOString(), days, rows });
+    return jsonOk({ generatedAt: now.toISOString(), days, thresholds, rows });
   } catch (err) {
     return handleApiError(err);
   }

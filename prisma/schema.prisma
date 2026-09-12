@@ -35,6 +35,18 @@ model Teacher {
   sessions     TeacherSession[]
   activities   Activity[]
   sets         VocabularySet[]
+  settings     TeacherSettings?
+}
+
+// Per-teacher tunables (round 12). One row per teacher; absent row = defaults
+// (kept in src/lib/attention-config.ts). Values stored as JSON-in-String to
+// stay PostgreSQL-portable per the schema design rules.
+model TeacherSettings {
+  teacherId       String   @id
+  teacher         Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  attentionConfig String   // JSON AttentionConfig {struggleAccuracy, struggleMinAnswers, dueBacklogMin}
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 model TeacherSession {

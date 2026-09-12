@@ -213,9 +213,16 @@ export interface LeaderboardResponse { days: number; generatedAt: string; rows: 
 // ---- Teacher "needs attention" feed (round 11) ----
 export type AttentionSeverity = "high" | "medium";
 export type AttentionKind = "STRUGGLING" | "GONE_QUIET" | "STREAK_AT_RISK" | "DUE_BACKLOG";
+export interface AttentionThresholds { struggleAccuracy: number; struggleMinAnswers: number; dueBacklogMin: number }
 export interface AttentionSignal { kind: AttentionKind; severity: AttentionSeverity; label: string; detail: string }
 export interface AttentionRow { studentId: string; name: string; level: string | null; signals: AttentionSignal[] }
-export interface AttentionResponse { generatedAt: string; days: number; rows: AttentionRow[] }
+export interface AttentionResponse { generatedAt: string; days: number; thresholds: AttentionThresholds; rows: AttentionRow[] }
+export interface AttentionSettingsResponse {
+  config: AttentionThresholds;
+  defaults: AttentionThresholds;
+  limits: { struggleAccuracy: { min: number; max: number; step: number }; struggleMinAnswers: { min: number; max: number; step: number }; dueBacklogMin: { min: number; max: number; step: number } };
+  custom: boolean;
+}
 
 // ---- Student profile (teacher view) ----
 export interface StudentProfileResponse {

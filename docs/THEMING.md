@@ -57,6 +57,22 @@ existing users until they opt in.
 - New `src/app/icon.svg` favicon (emerald gradient tile + "A" mark) — picked
   up by Next.js automatically.
 
+## Remap inventory (round 12 additions)
+
+- Settings "Coaching signals" sliders: emerald thumb/border via arbitrary
+  variant `[&_[role=slider]]:…`; threshold rows are `bg-slate-50/60` cards with
+  `focus-within:` accent — both have generic dark remaps already, plus
+  explicit `dark:` variants on the preview strip (emerald gradient) and the
+  `custom` amber chip.
+- Live-sessions close button + attention nudge button are hover-revealed icon
+  buttons (`opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100`)
+  with explicit `dark:hover:` tints (rose/emerald) — no new remaps needed.
+- Value pills: dirty state uses solid `bg-emerald-600 text-white`; clean state
+  uses remapped `bg-slate-100`/`dark:bg-white/10`.
+- Database note: `TeacherSettings.attentionConfig` stores thresholds as
+  JSON-in-String (schema design rule); defaults live in
+  `src/lib/attention-config.ts`.
+
 ## Remap inventory (round 10 additions)
 
 - Theme toggle is now a three-state cycle (light → dark → system). In the

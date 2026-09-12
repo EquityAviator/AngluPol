@@ -141,6 +141,15 @@ export const dashboardApi = {
     request<import("./client-types").LeaderboardResponse>(`/api/teacher/leaderboard?days=${days}`),
   attention: () =>
     request<import("./client-types").AttentionResponse>("/api/teacher/attention"),
+  closeSession: (id: string) =>
+    request<{ ok: boolean; session: { id: string; status: string } }>(`/api/teacher/sessions/${id}/close`, { body: {} }),
+  attentionSettings: () =>
+    request<import("./client-types").AttentionSettingsResponse>("/api/teacher/settings/attention"),
+  saveAttentionSettings: (config: import("./client-types").AttentionThresholds) =>
+    request<{ ok: boolean; config: import("./client-types").AttentionThresholds }>("/api/teacher/settings/attention", {
+      method: "PUT",
+      body: config,
+    }),
   digestUrl: (days = 7) => `/api/teacher/digest?days=${days}`,
 };
 
