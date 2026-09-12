@@ -20,6 +20,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { EmptyState, ForecastChart, formatRelative, ProgressBar, StatusBadge } from "@/components/shared/ui-bits";
 import { AchievementsCard } from "./achievements-card";
+import { TrainingMix } from "./training-mix";
 import { ACTIVITY_LABELS, type ActivityTypeValue, type StudentDashboard } from "@/lib/client-types";
 import {
   AlarmClock,
@@ -426,6 +427,11 @@ export default function DashboardView({
 
       {/* achievements — milestone badges (server-computed in core) */}
       {data.achievements.length > 0 && <AchievementsCard achievements={data.achievements} />}
+
+      {/* training mix — per-activity accuracy ("your strongest activity") */}
+      <section aria-label="Your training mix">
+        <TrainingMix rows={data.byActivity ?? []} />
+      </section>
 
       {/* due for review — prominent */}
       {data.dueCount > 0 ? (

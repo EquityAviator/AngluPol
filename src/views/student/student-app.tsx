@@ -11,6 +11,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStudentAuth } from "@/contexts/student-auth";
 import { ApiClientError, getStudentToken, studentApi } from "@/lib/api-client";
 import { navigate } from "@/lib/hash-router";
+import { useDocumentTitle } from "@/lib/use-document-title";
+import { ACTIVITY_LABELS } from "@/lib/client-types";
 import { Spinner } from "@/components/shared/ui-bits";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -126,6 +128,20 @@ export default function StudentApp({ entryToken, route }: { entryToken: string |
       }
     },
     [starting, toast],
+  );
+
+  // browser-tab title follows the student's context (activity > tab > default).
+  // Hook MUST run before the gate returns below (rules of hooks).
+  const activeSessionType = dashboard?.recentSessions.find((s) => s.id === activityId)?.type;
+  const firstName = me?.student.name.split(" ")[0] || me?.student.name || "";
+  useDocumentTitle(
+    activityId
+      ? `${activeSessionType ? ACTIVITY_LABELS[activeSessionType] : "Activity"} · Practice`
+      : me
+        ? tab === "words"
+          ? "My words"
+          : `${firstName}'s learning space`
+        : null,
   );
 
   // ---- gate: entry token validation --------------------------------------

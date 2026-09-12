@@ -21,12 +21,14 @@ import {
   Trophy,
   Users,
   XCircle,
+  Download,
   type LucideIcon,
 } from "lucide-react";
 import { dashboardApi } from "@/lib/api-client";
 import { ACTIVITY_LABELS, STATUS_COLORS, STATUS_LABELS } from "@/lib/client-types";
 import type { TeacherDashboardResponse } from "@/lib/client-types";
 import { navigate } from "@/lib/hash-router";
+import { LIVE_WINDOW_MINUTES, LIVE_WINDOW_MS } from "@/lib/ui-config";
 import { cn } from "@/lib/utils";
 import { BarList, EmptyState, ErrorBlock, LoadingBlock, StatCard, formatRelative } from "@/components/shared/ui-bits";
 import { Button } from "@/components/ui/button";
@@ -61,7 +63,7 @@ function eventIcon(type: string, correct: boolean | null): { Icon: LucideIcon; c
 }
 
 // a session counts as "live" only if the student interacted within this window
-const LIVE_WINDOW_MS = 45 * 60 * 1000;
+// (shared constant — see src/lib/ui-config.ts)
 
 function LiveSessionsCard({ data }: { data: DashboardData | null }) {
   const sessions = data?.activeSessions ?? [];
@@ -87,7 +89,7 @@ function LiveSessionsCard({ data }: { data: DashboardData | null }) {
           {idle.length > 0 && (
             <span
               className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
-              title="No interaction for 45+ minutes — students can resume these anytime"
+              title={`No interaction for ${LIVE_WINDOW_MINUTES}+ minutes — students can resume these anytime`}
             >
               {idle.length} idle
             </span>
@@ -353,6 +355,17 @@ export default function DashboardView() {
           <CardTitle className="flex flex-wrap items-center gap-2 text-base">
             <Trophy className="size-4 text-amber-500" aria-hidden />
             Class leaderboard — last 7 days
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-auto h-8 gap-1.5 border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+              onClick={() => window.open(dashboardApi.digestUrl(7), "_blank")}
+              aria-label="Download weekly digest as CSV"
+              title="One CSV per student: answers, accuracy, sessions, XP, streak, pipeline, due load and badges — plus a class totals row"
+            >
+              <Download className="size-3.5" aria-hidden />
+              Weekly digest
+            </Button>
           </CardTitle>
           <CardDescription>
             Who is putting in the work. Ranked by answers; teacher-only ranking — students never see it.

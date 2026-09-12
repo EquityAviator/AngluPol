@@ -139,6 +139,7 @@ export const dashboardApi = {
     request<import("./client-types").ClassHeatmapResponse>(`/api/teacher/heatmap?days=${days}`),
   leaderboard: (days = 7) =>
     request<import("./client-types").LeaderboardResponse>(`/api/teacher/leaderboard?days=${days}`),
+  digestUrl: (days = 7) => `/api/teacher/digest?days=${days}`,
 };
 
 export const vocabularyApi = {

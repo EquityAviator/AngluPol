@@ -11,6 +11,7 @@
 
 import { useEffect } from "react";
 import { useHashRoute, navigate } from "@/lib/hash-router";
+import { useDocumentTitle, DEFAULT_DOCUMENT_TITLE } from "@/lib/use-document-title";
 import { TeacherAuthProvider, useTeacherAuth } from "@/contexts/teacher-auth";
 import { StudentAuthProvider } from "@/contexts/student-auth";
 import { getStudentToken } from "@/lib/api-client";
@@ -43,6 +44,24 @@ function StudentGate({ token }: { token: string }) {
 function Router() {
   const route = useHashRoute();
   const seg = route.segments;
+
+  // Browser-tab titles for routes that don't manage their own (teacher/student
+  // apps set theirs internally; null = no-op so children always win).
+  const title =
+    seg.length === 0
+      ? DEFAULT_DOCUMENT_TITLE
+      : seg[0] === "student-help"
+        ? "Student access help"
+        : seg[0] === "teacher"
+          ? seg[1] === "login"
+            ? "Teacher sign in"
+            : null // TeacherApp owns it
+          : seg[0] === "a"
+            ? "Open activity"
+            : seg[0] === "s"
+              ? null // StudentApp owns it
+              : "Page not found";
+  useDocumentTitle(title);
 
   // Pre-mount: render a neutral shell so SSR HTML matches the client exactly
   // (deep links like #/teacher/... resolve right after hydration).

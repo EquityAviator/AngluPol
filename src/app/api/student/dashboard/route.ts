@@ -4,13 +4,14 @@
 import { NextRequest } from "next/server";
 import { db, jsonOk, handleApiError, requireStudent } from "@/lib/api-utils";
 import { gamificationView, computeAchievements, PERFECT_ROUND_MIN_ANSWERS } from "@/lib/core/gamification";
+import type { ActivityTypeValue } from "@/lib/client-types";
 
 export async function GET(req: NextRequest) {
   try {
     const ctx = await requireStudent(req);
     const now = new Date();
 
-    const [assignments, dueList, counts, recentSessions, student, forecastRows, eventCounts, completedSessions] = await Promise.all([
+    const [assignments, dueList, counts, recentSessions, student, forecastRows, eventCounts, completedSessions, activityRows] = await Promise.all([
       db.assignment.findMany({
         where: { studentId: ctx.studentId, status: { in: ["ASSIGNED", "IN_PROGRESS"] } },
         orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
@@ -54,6 +55,16 @@ export async function GET(req: NextRequest) {
       db.activitySession.findMany({
         where: { studentId: ctx.studentId, status: "COMPLETED", score: { not: null } },
         select: { score: true, correctCount: true, incorrectCount: true },
+      }),
+      // training mix: graded answers per activity over the last 30 days
+      db.learningEvent.groupBy({
+        by: ["activityType", "correct"],
+        where: {
+          studentId: ctx.studentId,
+          createdAt: { gte: new Date(now.getTime() - 30 * 24 * 3600_000) },
+          correct: { not: null },
+        },
+        _count: { _all: true },
       }),
     ]);
 
@@ -110,6 +121,22 @@ export async function GET(req: NextRequest) {
       gradedAnswersOfBestSession,
     });
 
+    // training mix — per-activity accuracy for the learner ("your strongest activity")
+    const mixBy = new Map<string, { answers: number; correct: number }>();
+    for (const row of activityRows) {
+      const b = mixBy.get(row.activityType) ?? { answers: 0, correct: 0 };
+      b.answers += row._count._all;
+      if (row.correct) b.correct += row._count._all;
+      mixBy.set(row.activityType, b);
+    }
+    const byActivity: { activityType: ActivityTypeValue; answers: number; accuracy: number }[] = [...mixBy.entries()]
+      .map(([activityType, b]) => ({
+        activityType: activityType as ActivityTypeValue,
+        answers: b.answers,
+        accuracy: Math.round((b.correct / b.answers) * 100),
+      }))
+      .sort((a, z) => z.answers - a.answers);
+
     return jsonOk({
       student: { id: ctx.studentId, name: ctx.name },
       gamification: gamificationView(student?.xp ?? 0, student?.streakDays ?? 0, student?.streakLastDay ?? null, now),
@@ -126,6 +153,7 @@ export async function GET(req: NextRequest) {
       forecast,
       scopeCounts,
       achievements,
+      byActivity,
       progress: {
         assigned: c["ASSIGNED"] ?? 0,
         encountered: c["ENCOUNTERED"] ?? 0,

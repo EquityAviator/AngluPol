@@ -10,6 +10,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { navigate } from "@/lib/hash-router";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { LoadingBlock } from "@/components/shared/ui-bits";
 import TeacherShell from "./teacher-shell";
 import DashboardView from "./dashboard-view";
@@ -35,11 +36,30 @@ const KNOWN_PAGES = new Set([
   "settings",
 ]);
 
+// browser-tab titles per studio page (central map — single source of truth)
+const PAGE_TITLES: Record<string, string> = {
+  dashboard: "Teacher dashboard",
+  students: "Students",
+  vocabulary: "Vocabulary browser",
+  sets: "Word sets",
+  activities: "Activities",
+  assignments: "Assignments",
+  monitor: "Live monitor",
+  data: "Data import & export",
+  settings: "Settings",
+};
+
 export default function TeacherApp({ route }: { route: string }) {
   const segments = route.split("/").filter(Boolean); // ["teacher", page, sub?]
   const page = segments[1] ?? "";
   const sub = segments[2] ?? null;
   const known = KNOWN_PAGES.has(page);
+
+  useDocumentTitle(
+    known
+      ? `${sub && page === "students" ? "Student profile" : sub && page === "monitor" ? "Live session" : PAGE_TITLES[page] ?? "Teacher Studio"} · Teacher Studio`
+      : null,
+  );
 
   useEffect(() => {
     if (!known) navigate("/teacher/dashboard");

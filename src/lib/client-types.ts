@@ -136,6 +136,7 @@ export interface StudentDashboard {
   forecast: { date: string; count: number }[];
   scopeCounts: { due: number; assigned: number; learning: number; all: number };
   achievements: { id: string; title: string; description: string; unlocked: boolean; progress: number; current: number; target: number }[];
+  byActivity: ClassHeatmapActivity[];
   progress: { assigned: number; encountered: number; learning: number; reviewing: number; mastered: number; totalActive: number; masteredPct: number };
   recentSessions: { id: string; type: ActivityTypeValue; status: string; startedAt: string; score: number | null }[];
 }
