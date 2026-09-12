@@ -82,6 +82,7 @@ export async function GET(req: NextRequest) {
         type: s.type,
         status: s.status,
         startedAt: s.startedAt,
+        updatedAt: s.updatedAt,
         correctCount: s.correctCount,
         incorrectCount: s.incorrectCount,
         mirrorVersion: s.mirrorVersion,

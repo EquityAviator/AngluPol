@@ -128,6 +128,7 @@ export interface StudentDashboard {
   assignments: { id: string; title: string; type: ActivityTypeValue; status: string; dueAt: string | null; activityId: string }[];
   dueCount: number; nextDueAt: string | null;
   forecast: { date: string; count: number }[];
+  scopeCounts: { due: number; assigned: number; learning: number; all: number };
   progress: { assigned: number; encountered: number; learning: number; reviewing: number; mastered: number; totalActive: number; masteredPct: number };
   recentSessions: { id: string; type: ActivityTypeValue; status: string; startedAt: string; score: number | null }[];
 }
@@ -178,13 +179,19 @@ export interface TeacherDashboardResponse {
   vocabulary: { activeSenses: number; words: number; totalSessions: number };
   activeSessions: {
     id: string; studentId: string; studentName: string; type: ActivityTypeValue;
-    status: string; startedAt: string; correctCount: number; incorrectCount: number; mirrorVersion: number;
+    status: string; startedAt: string; updatedAt: string;
+    correctCount: number; incorrectCount: number; mirrorVersion: number;
   }[];
   recentEvents: {
     id: string; type: string; activityType: string; studentName: string; studentId: string;
     lemma: string | null; correct: boolean | null; createdAt: string;
   }[];
 }
+
+// ---- Class activity heatmap (teacher dashboard) ----
+export interface ClassHeatmapCell { date: string; count: number; correct: number | null }
+export interface ClassHeatmapRow { id: string; name: string; total: number; days: ClassHeatmapCell[] }
+export interface ClassHeatmapResponse { days: string[]; students: ClassHeatmapRow[] }
 
 // ---- Student profile (teacher view) ----
 export interface StudentProfileResponse {

@@ -84,7 +84,8 @@ enforced), `422 VALIDATION_ERROR`.
 
 | Method & path | Auth | Request | Response |
 | --- | --- | --- | --- |
-| GET `/api/teacher/dashboard` | teacher | — | KPIs: students, due-now, active sessions, state pipeline, recent events |
+| GET `/api/teacher/dashboard` | teacher | — | KPIs: students, due-now, active sessions (with `updatedAt` for live/idle split), state pipeline, recent events |
+| GET `/api/teacher/heatmap` | teacher | `?days=7` (3–30) | `{days:[iso…], students:[{id,name,total,days:[{date,count,correct}]}]}` — answers per student per UTC day (correct=`null` when count=0) |
 | GET `/api/teacher/vocabulary/search` | teacher | `?q=&cefr=&pos=&category=&page=` | `{senses:[…], total}` |
 | GET `/api/teacher/vocabulary/senses/:id` | teacher | — | full sense: translations, examples, categories, relations |
 | GET `/api/teacher/taxonomy` | teacher | — | `{tree:[Category…]}` 3-level |
@@ -139,7 +140,7 @@ cefr, polish, example, categories`; senses are upserted by `senseKey`.
 | Method & path | Auth | Request | Response |
 | --- | --- | --- | --- |
 | GET `/api/student/me` | student | — | `{student:{id,name,level}}` |
-| GET `/api/student/dashboard` | student | — | `{due:{count,nextReviewAt}, forecast:[7-day due buckets], assignments:[…], progress:{statuses, streaks, recentSessions}}` |
+| GET `/api/student/dashboard` | student | — | `{due:{count,nextReviewAt}, forecast:[7-day due buckets], scopeCounts:{due,assigned,learning,all}, assignments:[…], progress:{statuses, streaks, recentSessions}}` |
 | GET `/api/student/words` | student | `?filter=due` or `?status=LEARNING…` | `{words:[{senseId,lemma,polish,status,due,nextReviewAt,streak,lapses}]}` |
 | POST `/api/student/sessions` | student | `{source:"ASSIGNMENT"\|"SELF_PRACTICE", assignmentId?, activityId?, type, config, scope}` | `{session}` with sanitized `items` (no answer key); `409 NOTHING_TO_PRACTICE` when selection is empty |
 | GET `/api/student/sessions/:id` | student | — | `{session}` (items, currentIndex, counters) |

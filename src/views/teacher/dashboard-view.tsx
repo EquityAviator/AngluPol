@@ -12,6 +12,7 @@ import {
   CircleHelp,
   ClipboardList,
   Flag,
+  Flame,
   Layers,
   Play,
   RadioTower,
@@ -30,6 +31,7 @@ import { BarList, EmptyState, ErrorBlock, LoadingBlock, StatCard, formatRelative
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader, useAsyncData } from "./teacher-shell";
+import { ClassHeatmap } from "./class-heatmap";
 
 type DashboardData = TeacherDashboardResponse;
 type Distributions = Awaited<ReturnType<typeof dashboardApi.distributions>>;
@@ -55,62 +57,100 @@ function eventIcon(type: string, correct: boolean | null): { Icon: LucideIcon; c
   return { Icon: Activity, className: "text-muted-foreground" };
 }
 
+// a session counts as "live" only if the student interacted within this window
+const LIVE_WINDOW_MS = 45 * 60 * 1000;
+
 function LiveSessionsCard({ data }: { data: DashboardData | null }) {
   const sessions = data?.activeSessions ?? [];
+  const now = Date.now();
+  const live = sessions.filter((s) => now - new Date(s.updatedAt).getTime() < LIVE_WINDOW_MS);
+  const idle = sessions.filter((s) => now - new Date(s.updatedAt).getTime() >= LIVE_WINDOW_MS);
+  const liveCount = live.length;
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           <RadioTower className="size-4 text-emerald-600" aria-hidden />
           Live sessions
-          {sessions.length > 0 && (
+          {liveCount > 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
               <span className="relative flex size-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
               </span>
-              {sessions.length} active
+              {liveCount} live
+            </span>
+          )}
+          {idle.length > 0 && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
+              title="No interaction for 45+ minutes — students can resume these anytime"
+            >
+              {idle.length} idle
             </span>
           )}
         </CardTitle>
-        <CardDescription>Students currently working — open the live monitor to watch.</CardDescription>
+        <CardDescription>
+          Currently working or unfinished — idle sessions stay resumable for students.
+        </CardDescription>
       </CardHeader>
       <CardContent className="pt-0">
         {sessions.length === 0 ? (
           <EmptyState title="No live sessions" hint="When a student starts an activity it will appear here in real time." />
         ) : (
           <ul className="max-h-96 space-y-1 overflow-y-auto">
-            {sessions.map((s) => (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/teacher/monitor/${s.id}`)}
-                  className="flex min-h-10 w-full items-center gap-3 rounded-lg border border-transparent px-2 py-2 text-left transition-colors hover:border-border hover:bg-accent"
-                  aria-label={`Watch session of ${s.studentName}`}
-                >
-                  <span className="relative flex size-2 shrink-0">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{s.studentName}</span>
-                  <span className="shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-700">
-                    {ACTIVITY_LABELS[s.type] ?? s.type}
-                  </span>
-                  <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline">
-                    <span className="text-emerald-600">✓ {s.correctCount}</span>{" "}
-                    <span className="text-rose-500">✗ {s.incorrectCount}</span>
-                  </span>
-                  <span className="w-16 shrink-0 text-right text-xs text-muted-foreground">
-                    {formatRelative(s.startedAt)}
-                  </span>
-                </button>
-              </li>
-            ))}
+            {[...live, ...idle].map((s) => {
+              const isLive = now - new Date(s.updatedAt).getTime() < LIVE_WINDOW_MS;
+              const idleMins = Math.floor((now - new Date(s.updatedAt).getTime()) / 60000);
+              return (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/teacher/monitor/${s.id}`)}
+                    className={cn(
+                      "flex min-h-10 w-full items-center gap-3 rounded-lg border border-transparent px-2 py-2 text-left transition-colors hover:border-border hover:bg-accent",
+                      !isLive && "opacity-70",
+                    )}
+                    aria-label={`Watch session of ${s.studentName}${isLive ? "" : ` (idle ${formatIdle(idleMins)})`}`}
+                  >
+                    {isLive ? (
+                      <span className="relative flex size-2 shrink-0">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                      </span>
+                    ) : (
+                      <span
+                        className="size-2 shrink-0 rounded-full bg-slate-300"
+                        title={`No activity for ${formatIdle(idleMins)}`}
+                      />
+                    )}
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{s.studentName}</span>
+                    <span className="shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-700">
+                      {ACTIVITY_LABELS[s.type] ?? s.type}
+                    </span>
+                    <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline">
+                      <span className="text-emerald-600">✓ {s.correctCount}</span>{" "}
+                      <span className="text-rose-500">✗ {s.incorrectCount}</span>
+                    </span>
+                    <span className="w-16 shrink-0 text-right text-xs text-muted-foreground">
+                      {isLive ? formatRelative(s.startedAt) : `idle ${formatIdle(idleMins)}`}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </CardContent>
     </Card>
   );
+}
+
+function formatIdle(mins: number): string {
+  if (mins < 60) return `${mins}m`;
+  const h = Math.floor(mins / 60);
+  if (h < 24) return `${h}h`;
+  return `${Math.floor(h / 24)}d`;
 }
 
 function RecentEventsCard({ data }: { data: DashboardData | null }) {
@@ -167,8 +207,12 @@ function RecentEventsCard({ data }: { data: DashboardData | null }) {
 
 export default function DashboardView() {
   const dashboard = useAsyncData(async () => {
-    const [overview, dist] = await Promise.all([dashboardApi.overview(), dashboardApi.distributions()]);
-    return { overview, dist };
+    const [overview, dist, heat] = await Promise.all([
+      dashboardApi.overview(),
+      dashboardApi.distributions(),
+      dashboardApi.heatmap(7),
+    ]);
+    return { overview, dist, heat };
   }, []);
 
   // light auto-refresh so the landing page stays fresh
@@ -242,6 +286,25 @@ export default function DashboardView() {
         />
         <StatCard label="Active assignments" value={activeAssignments} hint="assigned or in progress" icon={ClipboardList} iconTint="bg-rose-50 text-rose-600" />
       </div>
+
+      {/* Class activity heatmap */}
+      <Card className="mt-6">
+        <CardHeader className="pb-3">
+          <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+            <Flame className="size-4 text-amber-500" aria-hidden />
+            Class activity — last 7 days
+          </CardTitle>
+          <CardDescription>
+            Answers per student per day. Spot quiet streaks early and celebrate the busy ones.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <ClassHeatmap
+            days={dashboard.data?.heat.days ?? []}
+            students={dashboard.data?.heat.students ?? []}
+          />
+        </CardContent>
+      </Card>
 
       {/* Learning-state pipeline */}
       <Card className="mt-6">

@@ -115,9 +115,25 @@ const SCOPE_OPTIONS: { key: PracticeScope; label: string; hint: string }[] = [
   { key: "FILTERS", label: "By level (CEFR)", hint: "Pick one or more levels" },
 ];
 
+// which live count drives each scope chip (null = filter-driven, no badge)
+const SCOPE_COUNT_KEY: Record<PracticeScope, keyof ScopeCounts | null> = {
+  DUE: "due",
+  ASSIGNED: "assigned",
+  LEARNING: "learning",
+  ALL_MINE: "all",
+  FILTERS: null,
+};
+
 const CEFR_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 const ITEM_SIZE = { min: 6, max: 20, default: 10 };
 const PAIR_SIZE = { min: 4, max: 10, default: 6 };
+
+export interface ScopeCounts {
+  due: number;
+  assigned: number;
+  learning: number;
+  all: number;
+}
 
 function PracticeSetupDialog({
   activityType,
@@ -125,17 +141,28 @@ function PracticeSetupDialog({
   onOpenChange,
   onConfirm,
   starting,
+  scopeCounts,
 }: {
   activityType: ActivityTypeValue;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: (cfg: PracticeConfig) => void;
   starting: boolean;
+  scopeCounts: ScopeCounts;
 }) {
   const isMemory = activityType === "MEMORY";
-  const [scope, setScope] = useState<PracticeScope>("DUE");
+  // open on the first scope that actually has words — avoids dead-end defaults
+  const firstNonEmpty =
+    SCOPE_OPTIONS.find((o) => {
+      const k = SCOPE_COUNT_KEY[o.key];
+      return k === null ? true : scopeCounts[k] > 0;
+    })?.key ?? "ALL_MINE";
+  const [scope, setScope] = useState<PracticeScope>(firstNonEmpty);
   const [cefr, setCefr] = useState<string[]>([]);
   const [size, setSize] = useState<number>(isMemory ? PAIR_SIZE.default : ITEM_SIZE.default);
+
+  const scopeCount = SCOPE_COUNT_KEY[scope] ? scopeCounts[SCOPE_COUNT_KEY[scope] as keyof ScopeCounts] : null;
+  const scopeEmpty = scopeCount === 0 || (scope === "FILTERS" && cefr.length === 0);
 
   function toggleCefr(level: string) {
     setCefr((prev) => (prev.includes(level) ? prev.filter((c) => c !== level) : [...prev, level]));
@@ -151,8 +178,6 @@ function PracticeSetupDialog({
     onOpenChange(false);
   }
 
-  const filtersInvalid = scope === "FILTERS" && cefr.length === 0;
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -165,25 +190,58 @@ function PracticeSetupDialog({
           <div>
             <p className="mb-2 text-sm font-medium">Which words?</p>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Word scope">
-              {SCOPE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={scope === opt.key}
-                  title={opt.hint}
-                  onClick={() => setScope(opt.key)}
-                  className={cn(
-                    "min-h-[44px] rounded-full border px-4 text-sm font-medium transition-colors",
-                    scope === opt.key
-                      ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
-                      : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50",
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
+              {SCOPE_OPTIONS.map((opt) => {
+                const countKey = SCOPE_COUNT_KEY[opt.key];
+                const count = countKey ? scopeCounts[countKey] : null;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={scope === opt.key}
+                    title={opt.hint}
+                    onClick={() => setScope(opt.key)}
+                    className={cn(
+                      "inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors",
+                      scope === opt.key
+                        ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50",
+                    )}
+                  >
+                    {opt.label}
+                    {count !== null && (
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums leading-none",
+                          scope === opt.key ? "bg-white/25 text-white" : "bg-emerald-100 text-emerald-800",
+                        )}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
+            {scopeEmpty ? (
+              <p
+                className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-medium text-amber-800"
+                role="status"
+              >
+                <Lightbulb className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {scope === "FILTERS"
+                  ? "Pick at least one CEFR level above."
+                  : scope === "DUE"
+                    ? "Nothing is due right now — pick another group of words."
+                    : "No words in this group yet — pick another one."}
+              </p>
+            ) : (
+              scopeCount !== null && (
+                <p className="mt-2.5 text-xs text-muted-foreground" role="status">
+                  {scopeCount} {scopeCount === 1 ? "word" : "words"} ready in this group.
+                </p>
+              )
+            )}
           </div>
 
           {scope === "FILTERS" && (
@@ -244,7 +302,11 @@ function PracticeSetupDialog({
           <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button className="min-h-11 bg-emerald-600 hover:bg-emerald-700" disabled={filtersInvalid || starting} onClick={confirm}>
+          <Button
+            className="min-h-11 bg-emerald-600 hover:bg-emerald-700"
+            disabled={scopeEmpty || starting}
+            onClick={confirm}
+          >
             Start practice
           </Button>
         </DialogFooter>
@@ -644,6 +706,7 @@ export default function DashboardView({
             onStartPractice(cfg);
           }}
           starting={starting}
+          scopeCounts={data.scopeCounts}
         />
       )}
     </div>

@@ -135,6 +135,8 @@ export const dashboardApi = {
   overview: () => request<import("./client-types").TeacherDashboardResponse>("/api/teacher/dashboard"),
   distributions: () =>
     request<{ cefr: { key: string; count: number }[]; pos: { key: string; count: number }[]; categories: { id: string; name: string; namePl: string; count: number }[] }>("/api/teacher/stats/distributions"),
+  heatmap: (days = 7) =>
+    request<import("./client-types").ClassHeatmapResponse>(`/api/teacher/heatmap?days=${days}`),
 };
 
 export const vocabularyApi = {

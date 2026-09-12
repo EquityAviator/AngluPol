@@ -258,3 +258,39 @@ Stage Summary:
 - Platform remains 50/50 core-complete; this round added: 7-day review forecast (teacher+student), memory keyboard accessibility, full dark theme with per-surface toggles, plus a new shared ForecastChart component.
 - Known limitations: (1) the utility-remap approach means brand-new light utility classes need a matching `.dark` remap (documented in docs/THEMING.md "Rules for new views"); (2) the amber XP banner on the completion screen intentionally stays light in dark mode (highlight card look); (3) Turbopack CSS chunk staleness can confuse verification — restart dev server if CSS changes don't show.
 - Recommended next round: two-browser-context live-monitor E2E capture (teacher+student simultaneously) to regression-test the mirror through the gateway; teacher "class overview" heatmap (students × 7 days); bulk-assign activity to multiple students; consider system-theme option (enableSystem) once dark QA is complete.
+
+---
+Task ID: 8 (QA + heatmap + practice-dialog UX + live/idle sessions round)
+Agent: Z.ai Code (orchestrator)
+Task: Status assessment + agent-browser QA, then bug-fix or feature work: picked "stable → extend": teacher class-activity heatmap, QA-driven practice-dialog UX fix, live/idle session hygiene, styling details.
+
+Work Log:
+- STATUS/QA: All services healthy (:3000 next-server 44ms, :3003 realtime, :81 Caddy gateway). Browser sweep via agent-browser: home → teacher login → teacher dashboard (KPIs, pipeline, live sessions) → students table → student private link (dashboard, gamification, forecast) → flashcards practice (flip via Space, grade via "3" key, progress 1/10 ✓1, answers24h 26→27 server-confirmed). No build/runtime errors; tsc 0 errors in src/, eslint clean.
+- FALSE ALARM INVESTIGATED (valuable QA finding): clicking "Start practice" seemed to do nothing for Alice. Root cause: the dialog defaulted to scope "DUE", Alice had 0 due words → server correctly answered 422 NOTHING_TO_PRACTICE with a toast that auto-dismissed before inspection. NOT a bug — but a real UX blind spot (silent dead-end default). Fixed this round (below).
+- Data cross-check: teacher pipeline shows GLOBAL counts (Alice 7 assigned + Bartek 25 = 32) while student scopeCounts are PER-STUDENT (7+13=20) — verified both against raw SQLite; no inconsistency.
+
+- FIX/FEATURE 1 — Practice dialog scope awareness (student):
+  • API: GET /api/student/dashboard now returns `scopeCounts:{due,assigned,learning,all}` — computed from the already-fetched status groupBy + dueList (zero extra queries).
+  • Dialog: each scope chip carries a live count badge (emerald pill, white-on-selected); dialog OPENS on the first non-empty scope (DUE→ASSIGNED→LEARNING→ALL_MINE) instead of always DUE; helper line under chips ("20 words ready in this group."); when the selected scope is empty the Start button disables and an amber inline hint explains per-scope ("Nothing is due right now — pick another group of words." / CEFR variant: "Pick at least one CEFR level above."). role=status for SR announcement. Toast-only surprise eliminated.
+  • Verified in browser: badges (0/20/21/41), smart default skip, guard disables Start, counts update live after grading (assigned 20→19, learning 21→22), full start→flip→grade loop works; light + dark screenshots checked.
+
+- FEATURE 2 — Class activity heatmap (teacher dashboard):
+  • API: GET /api/teacher/heatmap?days=7 (3–30 clamp) — active students × UTC-day buckets of graded answers ({count, correct%}), aggregated in JS from LearningEvent (SQLite/Postgres portable, no raw events shipped).
+  • UI: new `src/views/teacher/class-heatmap.tsx` — pure CSS table grid (no chart lib): emerald intensity scale (0/≤2/≤5/≤10/20+), counts inside cells, "Today" column highlighted with ring + emerald label, weekend empty cells dimmed, per-cell title + aria-label tooltips ("Alice · Sat, Sep 12 · 72 answers · 88% correct"), top-mover gets an amber flame total badge, row hover lifts cells and underlines the name, click row → student profile, legend (Less→More) + hint line. Card placed between KPI row and pipeline; sr-only caption for a11y.
+  • Verified live: Alice 72 answers today @88%, Bartek zero-row renders correctly; light + dark both screenshot-checked (cells stay saturated in dark like GitHub's dark heatmap; chrome uses remapped classes only).
+
+- FEATURE 3 — Live vs idle sessions (teacher dashboard):
+  • API: activeSessions rows now include `updatedAt`.
+  • UI: sessions with no interaction for 45min+ are "idle" — gray dot, "idle 4h" relative stamp, opacity dim, sorted after live ones; header shows "4 live" (pulsing badge) + "16 idle" (gray badge with explainer tooltip); card copy updated (idle sessions stay resumable by design). formatIdle helper (m/h/d).
+
+- STYLING DETAILS: count badges (selected: bg-white/25 text-white; idle chip: emerald-100), amber guard strip with lightbulb icon, heatmap intensity ring + ring-offset tuned per theme, legend swatches, flame badge — all classes either already dark-remapped or explicit dark: variants (THEMING.md rule respected).
+
+- DOCS: docs/API.md — added heatmap endpoint row, scopeCounts in student dashboard row, updatedAt note on teacher dashboard row.
+
+- VERIFICATION: bunx tsc --noEmit → 0 errors in src/; bun run lint → 0 problems; heatmap API curl-verified (login → 200, correct bucketing incl. correct=null on empty days); full practice start→answer loop re-tested post-change; dev.log free of runtime errors.
+
+Stage Summary:
+- Platform remains 50/50 per docs/REQUIREMENTS-CHECKLIST.md; round 8 adds: teacher class-activity heatmap (new API + component), practice-dialog scope counts + empty-scope guard (QA-driven UX fix), live/idle session split on teacher dashboard.
+- No open bugs from this round's QA. The 422 NOTHING_TO_PRACTICE path is now nearly unreachable from the UI (guard disables Start first).
+- Known notes: heatmap counts only graded answers (correct != null) by design; heatmap capped at 60 active students per request; live/idle threshold is a UI-level 45min heuristic (no schema change).
+- Recommended next round: E2E capture of live monitor with two browser contexts through the gateway (still pending from round 7); per-activity accuracy strip under the heatmap; optional system-theme (enableSystem) now that dark QA is stable; student-facing "class leaderboard" is possible from heatmap data but check privacy expectations first.

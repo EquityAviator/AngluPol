@@ -65,6 +65,14 @@ export async function GET(req: NextRequest) {
       for (const [date, count] of buckets) forecast.push({ date, count });
     }
 
+    // live counts for the quick-practice scope picker (prevents blind empty-scope starts)
+    const scopeCounts = {
+      due: dueList.length,
+      assigned: (c["ASSIGNED"] ?? 0) + (c["ENCOUNTERED"] ?? 0),
+      learning: (c["LEARNING"] ?? 0) + (c["REVIEWING"] ?? 0),
+      all: totalActive,
+    };
+
     return jsonOk({
       student: { id: ctx.studentId, name: ctx.name },
       gamification: gamificationView(student?.xp ?? 0, student?.streakDays ?? 0, student?.streakLastDay ?? null, now),
@@ -79,6 +87,7 @@ export async function GET(req: NextRequest) {
       dueCount: dueList.length,
       nextDueAt: dueList[0]?.nextReviewAt ?? null,
       forecast,
+      scopeCounts,
       progress: {
         assigned: c["ASSIGNED"] ?? 0,
         encountered: c["ENCOUNTERED"] ?? 0,
