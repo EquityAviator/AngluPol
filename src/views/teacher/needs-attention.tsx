@@ -44,7 +44,29 @@ type PreviewEvent = { id: string; lemma: string | null; activityType: string; co
 
 const previewCache = new Map<string, PreviewEvent[]>();
 
-function ActivityPreview({ studentId, lastAccessAt, name }: { studentId: string; lastAccessAt: string | null; name: string }) {
+// CEFR-tinted chips for the due-backlog composition (round 14) — a compact
+// "what kind of work is piling up?" readout. Emerald = foundations, amber =
+// intermediate, violet = advanced; slate for senses without a CEFR level.
+const CEFR_TINT: Record<string, string> = {
+  A1: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-500/30",
+  A2: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-500/30",
+  B1: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-500/30",
+  B2: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-500/30",
+  C1: "bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-500/30",
+  C2: "bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-500/30",
+};
+
+function ActivityPreview({
+  studentId,
+  lastAccessAt,
+  name,
+  dueComposition,
+}: {
+  studentId: string;
+  lastAccessAt: string | null;
+  name: string;
+  dueComposition?: { cefr: string | null; count: number }[];
+}) {
   const [events, setEvents] = useState<PreviewEvent[] | null>(previewCache.get(studentId) ?? null);
   const [error, setError] = useState(false);
 
@@ -114,6 +136,29 @@ function ActivityPreview({ studentId, lastAccessAt, name }: { studentId: string;
             );
           })}
         </ul>
+      )}
+      {dueComposition && dueComposition.length > 0 && (
+        <div className="elp-pop space-y-1.5 border-t border-slate-200 pt-2.5 dark:border-white/10">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Backlog by level
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {dueComposition.map((b) => (
+              <span
+                key={b.cefr ?? "unknown"}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                  CEFR_TINT[b.cefr ?? ""] ??
+                    "bg-slate-100 text-slate-600 border-slate-200 dark:bg-white/10 dark:text-slate-300 dark:border-white/10",
+                )}
+              >
+                {b.cefr ?? "n/a"}
+                <span className="tabular-nums opacity-80">×{b.count}</span>
+              </span>
+            ))}
+            <span className="text-[10px] text-muted-foreground">top 3 of their due words</span>
+          </div>
+        </div>
       )}
       <button
         type="button"
@@ -188,7 +233,7 @@ export function NeedsAttention({ data }: { data: AttentionResponse | null }) {
         </CardTitle>
         <CardDescription>
           Coaching signals from the last {data?.days ?? 7} days — accuracy dips, quiet students, streaks at risk and
-          review backlogs. Streak nudges pause on weekends; hover a row for their recent answers.
+          review backlogs. Streak nudges pause on weekends; hover a row for recent answers and what is piling up.
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-0">
@@ -249,7 +294,12 @@ export function NeedsAttention({ data }: { data: AttentionResponse | null }) {
                         align="start"
                         className="w-80 border-slate-200 bg-white/95 shadow-xl backdrop-blur dark:border-white/10 dark:bg-[#182420]/95"
                       >
-                        <ActivityPreview studentId={row.studentId} lastAccessAt={row.lastAccessAt} name={row.name} />
+                        <ActivityPreview
+                          studentId={row.studentId}
+                          lastAccessAt={row.lastAccessAt}
+                          name={row.name}
+                          dueComposition={row.dueComposition}
+                        />
                       </HoverCardContent>
                     </HoverCard>
                     <button

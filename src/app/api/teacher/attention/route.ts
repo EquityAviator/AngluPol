@@ -36,6 +36,9 @@ export interface AttentionRow {
   level: string | null;
   lastAccessAt: string | null;
   signals: AttentionSignal[];
+  /** Round 14 — top CEFR buckets of the due backlog; present only on rows
+   *  carrying a DUE_BACKLOG signal (hover-preview composition). */
+  dueComposition?: { cefr: string | null; count: number }[];
 }
 
 export interface AttentionResponse {
@@ -120,6 +123,7 @@ export async function GET(req: NextRequest) {
     for (const row of lastEvents) if (row._max.createdAt) lastBy.set(row.studentId, row._max.createdAt);
 
     const rows: AttentionRow[] = [];
+    const backlogStudents: string[] = [];
     for (const s of students) {
       const signals: AttentionSignal[] = [];
       const a = answersBy.get(s.id) ?? { answers: 0, correct: 0 };
@@ -167,6 +171,7 @@ export async function GET(req: NextRequest) {
           label: `${due} words due`,
           detail: `${due} reviews have piled up — a short session today clears the backlog.`,
         });
+        backlogStudents.push(s.id);
       }
 
       if (signals.length > 0) {
@@ -175,6 +180,37 @@ export async function GET(req: NextRequest) {
             SEVERITY_ORDER[x.severity] - SEVERITY_ORDER[y.severity] || KIND_ORDER[x.kind] - KIND_ORDER[y.kind],
         );
         rows.push({ studentId: s.id, name: s.name, level: s.level, lastAccessAt: s.lastAccessAt?.toISOString() ?? null, signals });
+      }
+    }
+
+    // Round 14 — due-backlog composition: for each flagged student, bucket
+    // their due words by the sense's CEFR level (top 3) so the hover preview
+    // can answer "what *kind* of work is piling up?". One correlated query
+    // per flagged student; the feed is capped at 60 students and flags are
+    // rare, so this stays well within budget.
+    if (backlogStudents.length > 0) {
+      const compositionBy = new Map<string, { cefr: string | null; count: number }[]>();
+      for (const sid of backlogStudents) {
+        const states = await db.studentSenseState.findMany({
+          where: { studentId: sid, nextReviewAt: { lte: now }, status: { notIn: ["ASSIGNED", "RETIRED"] } },
+          select: { sense: { select: { cefr: true } } },
+        });
+        const byCefr = new Map<string, number>();
+        for (const st of states) {
+          const key = st.sense?.cefr ?? "UNKNOWN";
+          byCefr.set(key, (byCefr.get(key) ?? 0) + 1);
+        }
+        compositionBy.set(
+          sid,
+          [...byCefr.entries()]
+            .map(([cefr, count]) => ({ cefr: cefr === "UNKNOWN" ? null : cefr, count }))
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 3),
+        );
+      }
+      for (const row of rows) {
+        const comp = compositionBy.get(row.studentId);
+        if (comp) row.dueComposition = comp;
       }
     }
 

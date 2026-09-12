@@ -1,13 +1,16 @@
-// Weekly teacher digest (round 11) — one CSV combining the aggregates a
-// teacher needs for a weekly check-in: per-student activity in the window
-// (answers/accuracy/sessions), motivation (XP/streak), the learning-state
-// pipeline, due/forecast loads and badge progress. Teacher-only, like the
-// leaderboard; contains no tokens or answer-key material.
+// Weekly teacher digest (round 11; JSON preview + text-summary support since
+// round 14) — one payload combining the aggregates a teacher needs for a
+// weekly check-in: per-student activity in the window (answers/accuracy/
+// sessions), motivation (XP/streak), the learning-state pipeline, due/forecast
+// loads and badge progress. Teacher-only, like the leaderboard; contains no
+// tokens or answer-key material.
 //
-// GET /api/teacher/digest?days=7  (3–30 clamp) → text/csv attachment.
+// GET /api/teacher/digest?days=7           (3–30 clamp) → text/csv attachment.
+// GET /api/teacher/digest?days=7&format=json → structured preview for the
+//                                              Data view digest card.
 
 import { NextRequest, NextResponse } from "next/server";
-import { db, handleApiError, requireTeacher, enforceRateLimit } from "@/lib/api-utils";
+import { db, jsonOk, handleApiError, requireTeacher, enforceRateLimit } from "@/lib/api-utils";
 import { ACHIEVEMENTS, computeAchievements } from "@/lib/core/gamification";
 import { achievementStatsForStudents } from "@/lib/achievement-stats";
 import { ACTIVITY_LABELS } from "@/lib/client-types";
@@ -163,56 +166,85 @@ export async function GET(req: NextRequest) {
     }
 
     type DigestRow = (string | number)[];
-    const rows: DigestRow[] = students.map((s) => {
+    const digestObjects = students.map((s) => {
       const a = answersBy.get(s.id) ?? { answers: 0, correct: 0 };
       const st = statusBy.get(s.id) ?? {};
       const strong = strongest(s.id);
-      return [
-        s.name,
-        s.level ?? "",
-        s.active ? "yes" : "no",
-        a.answers,
-        a.correct,
-        a.answers > 0 ? Math.round((a.correct / a.answers) * 100) : "",
-        sessionsBy.get(s.id) ?? 0,
-        s.xp,
-        s.streakDays,
-        s.streakLastDay === todayKey ? "yes" : "no",
-        st["ASSIGNED"] ?? 0,
-        st["ENCOUNTERED"] ?? 0,
-        st["LEARNING"] ?? 0,
-        st["REVIEWING"] ?? 0,
-        st["MASTERED"] ?? 0,
-        dueNowBy.get(s.id) ?? 0,
-        due7By.get(s.id) ?? 0,
-        badgesBy.get(s.id) ?? 0,
-        ACHIEVEMENTS.length,
-        strong.label,
-        strong.accuracy,
-      ];
+      return {
+        name: s.name,
+        level: s.level,
+        active: s.active,
+        answers: a.answers,
+        correct: a.correct,
+        accuracyPct: a.answers > 0 ? Math.round((a.correct / a.answers) * 100) : null,
+        sessionsCompleted: sessionsBy.get(s.id) ?? 0,
+        xp: s.xp,
+        streakDays: s.streakDays,
+        studiedToday: s.streakLastDay === todayKey,
+        assigned: st["ASSIGNED"] ?? 0,
+        encountered: st["ENCOUNTERED"] ?? 0,
+        learning: st["LEARNING"] ?? 0,
+        reviewing: st["REVIEWING"] ?? 0,
+        mastered: st["MASTERED"] ?? 0,
+        dueNow: dueNowBy.get(s.id) ?? 0,
+        dueNext7Days: due7By.get(s.id) ?? 0,
+        badgesUnlocked: badgesBy.get(s.id) ?? 0,
+        badgesTotal: ACHIEVEMENTS.length,
+        strongestActivity: strong.label || null,
+        strongestActivityAccuracyPct: strong.accuracy ? Number(strong.accuracy) : null,
+      };
     });
+
+    const rows: DigestRow[] = digestObjects.map((d) => [
+      d.name, d.level ?? "", d.active ? "yes" : "no", d.answers, d.correct, d.accuracyPct ?? "",
+      d.sessionsCompleted, d.xp, d.streakDays, d.studiedToday ? "yes" : "no",
+      d.assigned, d.encountered, d.learning, d.reviewing, d.mastered,
+      d.dueNow, d.dueNext7Days, d.badgesUnlocked, d.badgesTotal,
+      d.strongestActivity ?? "", d.strongestActivityAccuracyPct ?? "",
+    ]);
 
     // class totals row — sums where sums make sense, window-weighted accuracy
     const num = (idx: number) => rows.reduce((sum, r) => sum + (r[idx] as number), 0);
     const totAnswers = num(3);
+    const totals = {
+      answers: totAnswers,
+      correct: num(4),
+      accuracyPct: totAnswers > 0 ? Math.round((num(4) / totAnswers) * 100) : null,
+      sessionsCompleted: num(6),
+      xp: num(7),
+      assigned: num(10),
+      encountered: num(11),
+      learning: num(12),
+      reviewing: num(13),
+      mastered: num(14),
+      dueNow: num(15),
+      dueNext7Days: num(16),
+    };
+
+    // JSON preview (round 14) — the Data view digest card renders this as a
+    // compact table and composes a copyable text summary from it.
+    if (url.searchParams.get("format") === "json") {
+      return jsonOk({ generatedAt: now.toISOString(), days, students: digestObjects, totals });
+    }
+
     const totalRow: DigestRow = [
       "ALL STUDENTS",
       "",
       "",
-      totAnswers,
-      num(4),
-      totAnswers > 0 ? Math.round((num(4) / totAnswers) * 100) : "",
-      num(6),
-      num(7),
+      totals.answers,
+      totals.correct,
+      totals.accuracyPct ?? "",
+      totals.sessionsCompleted,
+      totals.xp,
       "",
       "",
-      num(10),
-      num(11),
-      num(12),
-      num(13),
-      num(14),
-      num(15),
-      num(16),
+      totals.assigned,
+      totals.encountered,
+      totals.learning,
+      totals.reviewing,
+      totals.mastered,
+      totals.dueNow,
+      totals.dueNext7Days,
       "",
       "",
       "",

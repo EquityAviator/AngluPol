@@ -3,7 +3,7 @@
 // StudentProfileView — full teacher view of one student:
 //   header + edit + activate/deactivate, state StatCards, and tabs:
 //   Overview · Vocabulary (state controls + bulk actions) · Due reviews ·
-//   Difficult words · Sessions · Assignments & events.
+//   Difficult words · Sessions · Activity timeline · Assignments & events.
 // ============================================================================
 
 import { useEffect, useState } from "react";
@@ -24,6 +24,7 @@ import {
   Zap,
 } from "lucide-react";
 import { studentsApi } from "@/lib/api-client";
+import ActivityTimelineTab from "./activity-timeline-tab";
 import type { AchievementView, LearningStateRow, StudentProfileResponse } from "@/lib/client-types";
 import { ACTIVITY_LABELS, type ActivityTypeValue } from "@/lib/client-types";
 import { navigate } from "@/lib/hash-router";
@@ -40,6 +41,7 @@ import {
   StatusBadge,
   formatDateTime,
   formatRelative,
+  scoreToneClass,
 } from "@/components/shared/ui-bits";
 import {
   AlertDialog,
@@ -786,7 +788,7 @@ function SessionsTab({ profile }: { profile: StudentProfileResponse }) {
         <tr key={s.id} className="border-b last:border-0">
           <td className="px-4 py-2.5 font-medium">{s.title ?? ACTIVITY_LABELS[s.type] ?? s.type}</td>
           <td className="px-4 py-2.5"><StatusChip status={s.status} /></td>
-          <td className="px-4 py-2.5 tabular-nums">{s.score != null ? `${Math.round(s.score * 100)}%` : "—"}</td>
+          <td className={cn("px-4 py-2.5 font-semibold tabular-nums", scoreToneClass(s.score))}>{s.score != null ? `${Math.round(s.score)}%` : "—"}</td>
           <td className="px-4 py-2.5 tabular-nums text-emerald-600">{s.correctCount}</td>
           <td className="px-4 py-2.5 tabular-nums text-rose-500">{s.incorrectCount}</td>
           <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatDateTime(s.startedAt)}</td>
@@ -1044,6 +1046,7 @@ export default function StudentProfileView({ studentId }: { studentId: string })
             <TabsTrigger value="due" className="px-4">Due reviews</TabsTrigger>
             <TabsTrigger value="difficult" className="px-4">Difficult words</TabsTrigger>
             <TabsTrigger value="sessions" className="px-4">Sessions</TabsTrigger>
+            <TabsTrigger value="timeline" className="px-4">Activity</TabsTrigger>
             <TabsTrigger value="assignments" className="px-4">Assignments</TabsTrigger>
           </TabsList>
           <TabsContent value="overview">
@@ -1060,6 +1063,9 @@ export default function StudentProfileView({ studentId }: { studentId: string })
           </TabsContent>
           <TabsContent value="sessions">
             <SessionsTab profile={profile.data} />
+          </TabsContent>
+          <TabsContent value="timeline">
+            <ActivityTimelineTab studentId={studentId} />
           </TabsContent>
           <TabsContent value="assignments">
             <AssignmentsTab profile={profile.data} />

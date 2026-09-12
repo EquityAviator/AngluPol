@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader, apiErrorMessage } from "./teacher-shell";
+import WeeklyDigestCard from "./digest-card";
 
 type ValidateResult = Awaited<ReturnType<typeof dataApi.importValidate>>;
 type CommitResult = Awaited<ReturnType<typeof dataApi.importCommit>>;
@@ -167,6 +168,14 @@ export default function DataView() {
           <ShieldCheck className="size-3.5 text-emerald-600" aria-hidden />
           Exports contain master vocabulary only — student data is never exported.
         </p>
+      </section>
+
+      {/* Weekly digest (round 14) — per-student aggregates for check-ins;
+          lives here because it is the one export that *does* carry student
+          names, so it must not sit under the "master vocabulary only" note. */}
+      <section aria-labelledby="digest-heading" className="mt-8">
+        <h2 id="digest-heading" className="sr-only">Weekly digest</h2>
+        <WeeklyDigestCard />
       </section>
 
       {/* Import */}

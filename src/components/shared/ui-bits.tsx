@@ -186,6 +186,15 @@ export function formatDateTime(iso: string | null | undefined): string {
   });
 }
 
+/** Shared accuracy colour scale (round 14) — emerald ≥75, amber ≥50, rose
+ *  below; muted for null. One source so tables and cards agree everywhere. */
+export function scoreToneClass(pct: number | null | undefined): string {
+  if (pct == null) return "text-muted-foreground";
+  if (pct >= 75) return "text-emerald-600 dark:text-emerald-400";
+  if (pct >= 50) return "text-amber-600 dark:text-amber-400";
+  return "text-rose-600 dark:text-rose-400";
+}
+
 /** Vertical 7-day review-forecast mini chart (pure CSS bars, no chart lib). */
 export function ForecastChart({
   data,

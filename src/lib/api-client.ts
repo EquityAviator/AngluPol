@@ -153,6 +153,24 @@ export const dashboardApi = {
       body: config,
     }),
   digestUrl: (days = 7) => `/api/teacher/digest?days=${days}`,
+  digestJson: (days = 7) =>
+    request<{
+      generatedAt: string;
+      days: number;
+      students: {
+        name: string; level: string | null; active: boolean; answers: number; correct: number;
+        accuracyPct: number | null; sessionsCompleted: number; xp: number; streakDays: number;
+        studiedToday: boolean; assigned: number; encountered: number; learning: number;
+        reviewing: number; mastered: number; dueNow: number; dueNext7Days: number;
+        badgesUnlocked: number; badgesTotal: number; strongestActivity: string | null;
+        strongestActivityAccuracyPct: number | null;
+      }[];
+      totals: {
+        answers: number; correct: number; accuracyPct: number | null; sessionsCompleted: number;
+        xp: number; assigned: number; encountered: number; learning: number; reviewing: number;
+        mastered: number; dueNow: number; dueNext7Days: number;
+      };
+    }>(`/api/teacher/digest?days=${days}&format=json`),
 };
 
 export const vocabularyApi = {
@@ -265,16 +283,19 @@ export const monitorApi = {
 };
 
 export const eventsApi = {
-  list: (params: { studentId?: string; sessionId?: string; type?: string; limit?: number } = {}) => {
+  list: (params: { studentId?: string; sessionId?: string; type?: string; activityType?: string; before?: string; limit?: number } = {}) => {
     const sp = new URLSearchParams();
     if (params.studentId) sp.set("studentId", params.studentId);
     if (params.sessionId) sp.set("sessionId", params.sessionId);
     if (params.type) sp.set("type", params.type);
+    if (params.activityType) sp.set("activityType", params.activityType);
+    if (params.before) sp.set("before", params.before);
     sp.set("limit", String(params.limit ?? 50));
     return request<{
+      nextCursor: string | null;
       events: {
         id: string; sequence: number; type: string; activityType: string;
-        student: { id: string; name: string }; lemma: string | null;
+        student: { id: string; name: string }; lemma: string | null; polish: string | null;
         direction: string | null; response: string | null; correct: boolean | null;
         responseTimeMs: number | null; createdAt: string;
       }[];

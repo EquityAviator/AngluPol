@@ -15,6 +15,7 @@ import {
   LoadingBlock,
   formatDateTime,
   formatRelative,
+  scoreToneClass,
 } from "@/components/shared/ui-bits";
 import {
   AlertDialog,
@@ -246,8 +247,8 @@ export default function AssignmentsView() {
                       {a.dueAt ? formatDateTime(a.dueAt) : "—"}
                       {isOverdue(a) && " · overdue"}
                     </td>
-                    <td className="px-3 py-3 tabular-nums">
-                      {a.score != null ? `${Math.round(a.score * 100)}%` : "—"}
+                    <td className={cn("px-3 py-3 font-semibold tabular-nums", scoreToneClass(a.score))}>
+                      {a.score != null ? `${Math.round(a.score)}%` : "—"}
                     </td>
                     <td className="px-3 py-3 text-xs text-muted-foreground" title={formatDateTime(a.createdAt)}>
                       {formatRelative(a.createdAt)}

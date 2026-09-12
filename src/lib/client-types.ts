@@ -215,7 +215,8 @@ export type AttentionSeverity = "high" | "medium";
 export type AttentionKind = "STRUGGLING" | "GONE_QUIET" | "STREAK_AT_RISK" | "DUE_BACKLOG";
 export interface AttentionThresholds { struggleAccuracy: number; struggleMinAnswers: number; dueBacklogMin: number }
 export interface AttentionSignal { kind: AttentionKind; severity: AttentionSeverity; label: string; detail: string }
-export interface AttentionRow { studentId: string; name: string; level: string | null; lastAccessAt: string | null; signals: AttentionSignal[] }
+export interface AttentionDueBucket { cefr: string | null; count: number }
+export interface AttentionRow { studentId: string; name: string; level: string | null; lastAccessAt: string | null; signals: AttentionSignal[]; dueComposition?: AttentionDueBucket[] }
 export interface AttentionResponse { generatedAt: string; days: number; thresholds: AttentionThresholds; rows: AttentionRow[] }
 export interface AttentionSettingsResponse {
   config: AttentionThresholds;

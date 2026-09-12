@@ -107,3 +107,27 @@ existing users until they opt in.
   explicit dark: variants there — no new generic remaps needed.
 - Event mini-icons: same emerald/rose/muted semantics as the dashboard event
   feed (shared `eventGlyph` helper).
+
+## Remap inventory (round 14 additions)
+
+- Activity timeline (profile tab): vertical rail uses `border-slate-100`
+  /`dark:border-white/10`; rail dots are `bg-background` with a
+  `ring-slate-100 dark:ring-white/10` halo; day chips reuse the remapped
+  `bg-slate-100 dark:bg-white/10` pill pattern; day separators end in a
+  gradient rule `from-slate-200 dark:from-white/10` (generic remap covers
+  both). Scope pills + activity filter reuse the digest-card pill style
+  (emerald-600 active segment, remapped hover states).
+- Event glyph tints extend the shared emerald/rose/muted semantics with
+  sky (started/resumed), amber (paused) and violet (finished) — all carried
+  as explicit `dark:` pairs on the element (small surfaces, no new generic
+  remaps), per the "new tint family → explicit dark:" rule.
+- Due-backlog composition chips (hover preview): CEFR-tinted pairs
+  (emerald A1/A2, amber B1/B2, violet C1/C2) each with explicit dark:
+  variants; slate fallback for senses without a CEFR level. Section divider
+  uses `border-slate-200 dark:border-white/10`.
+- Weekly digest card: window pills as above; preview table header row is
+  `bg-slate-50/80 dark:bg-white/5`; totals footer row is
+  `bg-emerald-50/60 dark:bg-emerald-950/30` with a `border-t-2` accent.
+  Accuracy cells now share `scoreToneClass` (ui-bits) — emerald/amber/rose
+  with explicit dark: pairs, the same scale as the heatmap legend and
+  training-mix strips; the Sessions tab and Assignments table adopted it too.

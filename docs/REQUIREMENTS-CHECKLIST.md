@@ -324,3 +324,61 @@ real practice run through the student UI), profile banner renders on a
 flagged student and stays absent on clean ones, row-click 404 regression
 fixed, 375px sweep (dashboard/settings/students/monitor = 375), tsc 0,
 eslint 0.
+
+### Round 14 — profile activity timeline + due-backlog composition + weekly digest card
+
+**Status assessment / QA:**
+- All services healthy (:3000/:3003/:81); tsc 0 in src/, eslint 0. Browser
+  sweep via gateway: home → teacher login → dashboard (KPIs/heatmap/attention)
+  → student dashboards → profile tabs → practice-adjacent views — clean.
+- **QA-driven bug found & fixed:** session/assignment scores rendered as
+  `Math.round(score * 100)` although the DB stores 0–100 percentages →
+  completed rows displayed "10000%" (profile Sessions tab, Assignments view).
+  A latent bug since those tables shipped; every other score renderer was
+  correct. Fixed both + added regression-safe `scoreToneClass`.
+
+**New features:**
+- **Profile Activity timeline tab** — chronological event stream per student:
+  vertical rail with per-event glyphs (✓/✗ answers, matches, card shown,
+  session started/paused/finished), day grouping (Today/Yesterday/date) with
+  day chips + per-day counts, lemma — polish pairs, response times (⏱),
+  activity chips, time-of-day column. Scope filter (Answers only / Full
+  activity — full mode also shows lifecycle moments, ANSWER_SUBMITTED
+  excluded to avoid duplicate answer rows) + activity-type filter + live
+  accuracy summary pill of the events in view. Backed by keyset pagination
+  (`before` cursor + "Load earlier activity"), `max-h` scroll region.
+  Events API extended: `activityType` filter, `before`/`nextCursor`, `polish`
+  (primary translation); fully backward compatible (additive fields).
+- **Due-backlog composition** — attention rows with DUE_BACKLOG now carry
+  `dueComposition` (top-3 CEFR buckets of the student's due words); the
+  dashboard hover preview renders "Backlog by level" chips (emerald A/amber
+  B/violet C) under the recent answers, answering "what kind of work is
+  piling up?".
+- **Weekly digest card (Data view)** — the round-11 digest CSV gains a live
+  workflow: window pills (7/14/30 d), JSON preview endpoint (`format=json`),
+  in-card per-student table with tone-coded accuracy + emerald class-totals
+  footer, **"Copy text summary"** composing a paste-ready email/LMS digest
+  (clipboard-blocked fallback toast), and CSV download. Card carries its own
+  privacy note (student names + aggregates, teacher-only) and sits outside
+  the "master vocabulary only" export section deliberately.
+
+**Styling details:**
+- Shared `scoreToneClass` (emerald ≥75 / amber ≥50 / rose below, explicit
+  dark: pairs) adopted by the Sessions tab, Assignments table and digest
+  card — one accuracy palette across the app.
+- Timeline rail + glyph system, day chips + gradient separators, scope
+  pills, CEFR composition chips, digest pills/table/footer (see THEMING.md
+  round-14 inventory for the full dark-mode map).
+
+**Verification:** curl — digest JSON + CSV regression (BOM, columns, totals
+row intact, 3/2-day clamp), events API (`activityType`, `before`/`nextCursor`
+page 2 strictly older, invalid cursor ignored), attention `dueComposition`
+ exercised via temporarily lowered threshold + temporarily-due states (SQL
+snapshot → verify → restore; thresholds back to 60/5/15, feed all-clear
+afterwards); browser — timeline tab in light + dark (answers/full scope,
+response times, day grouping), sessions score cell "100%" (was 10000%),
+assignments score "100%", hover popover shows "Backlog by level B1 ×5",
+digest preview + summary text verified via clipboard stub (headless
+clipboard-blocked fallback toast also exercised), 375px sweep (dashboard/
+students/data/settings/monitor/profile + Activity tab = 375 exactly), tsc 0,
+eslint 0, dev.log clean.
