@@ -105,3 +105,44 @@ Status legend: ✅ implemented & verified · 🟡 implemented with documented li
   (icon slot, soft background) upgraded platform-wide.
 - Teacher login card polish; activity players show keyboard hints.
 - All animations respect `prefers-reduced-motion`.
+
+### Round 9 — live-mirror E2E proof + achievements + accuracy strip
+
+**QA verification (no open bugs):**
+- Two-browser-context live-monitor E2E **through the Caddy gateway** (pending
+  since round 7): teacher tab watched a student tab practice flashcards in
+  real time — mirror version incremented, "Live · realtime" badge, full event
+  chain (activity started → card shown → answer submitted → answer correct →
+  question completed → card shown). Polling fallback remains by design on
+  direct :3000 access.
+- All 9 teacher views + student dashboard + flashcards practice re-swept at
+  1280px and 375px, light + dark; zero page errors; tsc 0 / eslint 0.
+
+**QA-driven fix:**
+- **Student session recovery** — entering a mangled/stale deep link
+  (e.g. `#/s/dashboard`) used to overwrite AND clear the still-valid
+  sessionStorage token → dead-end error card. `enter()` now keeps a recovery
+  anchor: if the URL token fails but the previously validated token in this
+  tab still authenticates, the app silently restores that session and
+  navigates back to the private URL. Verified live (garbage token → recovered
+  to Alice's dashboard).
+
+**New features:**
+- **Student achievements** (8 milestone badges; `docs/GAMIFICATION.md`):
+  pure core function over server-aggregated stats; served on the student
+  dashboard API; grid UI with unlocked/locked tiles, progress bars and a
+  "closest badge" hint.
+- **Per-activity accuracy strip** under the teacher heatmap:
+  `GET /api/teacher/heatmap` now also returns `byActivity`
+  (`{activityType, answers, accuracy}` for the same window); UI shows one
+  tile per activity with a color-coded accuracy bar (≥85 emerald / ≥60 amber /
+  <60 rose).
+
+**Styling details:**
+- Student level medallion upgraded to a **conic-gradient XP ring** (exact
+  level progress visible at a glance; dark-mode track via `--xp-ring-track`).
+- Badge tiles: unlocked = emerald gradient + hover shine sweep + pop-in;
+  locked = dashed + grayscale icon + amber progress bar; staggered entrance.
+- Defined the previously-referenced-but-missing `elp-pop` keyframes (reduced-
+  motion aware); new dark remaps (`bg-slate-200`, `bg-slate-50/70`,
+  `text-emerald-200`) documented in `docs/THEMING.md`.

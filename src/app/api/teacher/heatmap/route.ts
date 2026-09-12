@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
       }),
       db.learningEvent.findMany({
         where: { createdAt: { gte: start }, correct: { not: null } },
-        select: { studentId: true, createdAt: true, correct: true },
+        select: { studentId: true, createdAt: true, correct: true, activityType: true },
       }),
     ]);
 
@@ -66,7 +66,24 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return jsonOk({ days: dayKeys, students: rows });
+    // per-activity totals for the same window (accuracy strip under the heatmap)
+    const byActivity = new Map<string, { answers: number; correct: number }>();
+    for (const e of events) {
+      if (!dayKeys.includes(e.createdAt.toISOString().slice(0, 10))) continue;
+      const b = byActivity.get(e.activityType) ?? { answers: 0, correct: 0 };
+      b.answers += 1;
+      if (e.correct) b.correct += 1;
+      byActivity.set(e.activityType, b);
+    }
+    const activityRows = [...byActivity.entries()]
+      .map(([activityType, b]) => ({
+        activityType,
+        answers: b.answers,
+        accuracy: Math.round((b.correct / b.answers) * 100),
+      }))
+      .sort((a, z) => z.answers - a.answers);
+
+    return jsonOk({ days: dayKeys, students: rows, byActivity: activityRows });
   } catch (err) {
     return handleApiError(err);
   }

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import { EmptyState, ForecastChart, formatRelative, ProgressBar, StatusBadge } from "@/components/shared/ui-bits";
+import { AchievementsCard } from "./achievements-card";
 import { ACTIVITY_LABELS, type ActivityTypeValue, type StudentDashboard } from "@/lib/client-types";
 import {
   AlarmClock,
@@ -349,18 +350,27 @@ export default function DashboardView({
         </p>
       </section>
 
-      {/* gamification strip — level, XP progress, study streak */}
+      {/* gamification strip — level ring, XP progress, study streak */}
       <section aria-label="Your level and streak">
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:gap-5 sm:p-5">
-          {/* level medallion */}
+          {/* level medallion — conic-gradient XP ring (progress visible at a glance) */}
           <div className="flex items-center gap-3">
-            <div
-              className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 text-white shadow-inner"
-              aria-hidden="true"
-            >
-              <Zap className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-[26px] text-amber-100" fill="currentColor" />
-              <span className="mt-2 text-xl font-extrabold tabular-nums drop-shadow-sm">{data.gamification.level}</span>
-            </div>
+            {(() => {
+              const xpPct = Math.min(100, Math.round((data.gamification.xpIntoLevel / data.gamification.xpForNextLevel) * 100));
+              return (
+                <div
+                  className="flex size-16 shrink-0 items-center justify-center rounded-full shadow-md"
+                  style={{ background: `conic-gradient(#f59e0b ${xpPct}%, var(--xp-ring-track, #f1f5f9) ${xpPct}%)` }}
+                  role="img"
+                  aria-label={`Level ${data.gamification.level} — ${xpPct}% of the way to level ${data.gamification.level + 1}`}
+                >
+                  <div className="relative flex size-[54px] items-center justify-center rounded-full bg-white shadow-inner">
+                    <Zap className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-[17px] text-amber-400" fill="currentColor" aria-hidden />
+                    <span className="mt-1.5 text-xl font-extrabold tabular-nums text-slate-900">{data.gamification.level}</span>
+                  </div>
+                </div>
+              );
+            })()}
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-slate-900">{data.gamification.levelTitle}</p>
               <p className="text-xs text-muted-foreground tabular-nums">
@@ -413,6 +423,9 @@ export default function DashboardView({
           </div>
         </div>
       </section>
+
+      {/* achievements — milestone badges (server-computed in core) */}
+      {data.achievements.length > 0 && <AchievementsCard achievements={data.achievements} />}
 
       {/* due for review — prominent */}
       {data.dueCount > 0 ? (

@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader, useAsyncData } from "./teacher-shell";
 import { ClassHeatmap } from "./class-heatmap";
+import { ActivityAccuracyStrip } from "./activity-accuracy";
 
 type DashboardData = TeacherDashboardResponse;
 type Distributions = Awaited<ReturnType<typeof dashboardApi.distributions>>;
@@ -303,6 +304,7 @@ export default function DashboardView() {
             days={dashboard.data?.heat.days ?? []}
             students={dashboard.data?.heat.students ?? []}
           />
+          <ActivityAccuracyStrip rows={dashboard.data?.heat.byActivity ?? []} />
         </CardContent>
       </Card>
 

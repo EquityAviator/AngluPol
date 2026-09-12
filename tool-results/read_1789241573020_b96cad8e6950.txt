@@ -1,0 +1,274 @@
+    24→- FSRS: FSRS-4.5 (17 weights) implemented in `src/lib/core/fsrs.ts`; rating mapping documented per activity
+    25→- Learning states: ASSIGNED → ENCOUNTERED → LEARNING → REVIEWING → MASTERED (+ teacher override flag)
+    26→- Activities: server-side item builders + server-side grading (answer keys never sent to client)
+    27→
+    28→---
+    29→Task ID: 1
+    30→Agent: Z.ai Code (orchestrator)
+    31→Task: Recon, env verification, architecture plan
+    32→
+    33→Work Log:
+    34→- Inspected repo: Next.js 16 + TS + Tailwind 4 + shadcn/ui (all components present), Prisma 6 (scaffold schema), socket.io demo in examples/, Caddy gateway on :81 → :3000, dev server already RUNNING on 3000 (dev.log present).
+    35→- Verified network: FreeDict eng-pol TEI (GPL/FDL, ~16k headwords) downloadable; hermitdave FrequencyWords en_50k available; Oxford 3000 available; CEFR-J mirror paths unreliable → pipeline uses frequency-band + Oxford set heuristics with confidence flags when CEFR-J unavailable.
+    36→- Installed socket.io-client + xlsx via bun.
+    37→- Confirmed: only `/` route user-visible → all UI via hash router on single page; API under /api/**.
+    38→- Wrote prisma schema, core libs, auth/security, APIs (see later entries).
+    39→
+    40→Stage Summary:
+    41→- Stack locked. Contracts fixed (see above). Sandbox constraints documented as ADR.
+    42→
+    43→---
+    44→Task ID: 2-b
+    45→Agent: general-purpose (realtime-service)
+    46→Task: Realtime "Live Teacher Mirror" service (spec requirements 31–35) — standalone socket.io mini-service on :3003 that syncs STRUCTURED ACTIVITY STATE (never media: no webcam/mic/screen capture) from student browser → server → teacher browser.
+    47→
+    48→Work Log:
+    49→- Read examples/websocket/server.ts sandbox conventions; replicated exactly: socket.io path '/', cors '*', pingTimeout 60000 (pingInterval 25000), port 3003 default (env REALTIME_PORT override), graceful SIGTERM/SIGINT shutdown.
+    50→- Created mini-services/realtime-service/: package.json (deps: socket.io ^4.8.0), tsconfig.json (strict, noEmit), index.ts (TS strict, zero `any`), README.md (full protocol/auth/reconnect docs + explicit NO-MEDIA note), smoke-test.ts (dependency-free engine.io/websocket client for verification).
+    51→- Auth: POST http://127.0.0.1:3000/api/internal/realtime-auth with header x-internal-secret (env INTERNAL_API_SECRET, default "dev-internal-secret"); kinds teacher | student | mirror; results cached 60s in a Map (periodic sweep, kind+token+sessionId key); Next-app-unreachable → FAIL CLOSED + logged auth.api_unreachable (not cached → instant recovery); raw tokens never logged (sha256 fingerprint prefix only).
+    52→- State store (authoritative in-memory): Map<sessionId, {state, version, updatedAt, activityType, studentId}> + per-session ring buffer of last 30 accepted mirror events (reconnect catch-up); intentionally NEVER cleared on disconnect (req 32).
+    53→- Event protocol implemented — C→S: mirror:publish (student; kind:"mirror" validates token AND session ownership; monotonic version rule: accept only incoming >= stored, else mirror:rejected{stale-version}, req 34) / monitor:join / monitor:sync (teacher; joins room session:{id}, emits mirror:snapshot incl. recentEvents; {state:null} → teacher falls back to REST snapshot) / monitor:leave / teacher:sessions-list. S→C: mirror:update, mirror:snapshot, mirror:accepted{version}, mirror:rejected{reason}, error{message}, teacher:sessions-list.
+    54→- Verified: bun install (socket.io 4.8.3); `tsc -p tsconfig.json` strict → 0 errors; started in background (nohup bun run dev >> realtime.log); log shows server.listening port=3003 socketioPath="/"; engine.io handshake `curl '/?EIO=4&transport=polling'` returns open packet; smoke test PASSED with /api/internal/realtime-auth still 404 (built by another agent): monitor:join(bogus teacher) → error{unauthorized}, mirror:publish(bogus student) → mirror:rejected{unauthorized} — fail-closed without crash; SIGTERM → clean shutdown_begin/complete logged; restarted and left RUNNING (bun --hot index.ts).
+    55→
+    56→Stage Summary:
+    57→- realtime-service live on :3003 (gateway access io('/?XTransformPort=3003'), path '/'). Docs: mini-services/realtime-service/README.md. Deviations: + tsconfig.json & smoke-test.ts (not in task's 3-file list; needed for strict type-check/verification), env overrides REALTIME_PORT/NEXT_APP_URL, sessions-list response reuses the `teacher:sessions-list` event name. Next: zero changes needed here once /api/internal/realtime-auth ships — end-to-end publish→mirror flow activates automatically; extend smoke-test.ts with a real token to verify version monotonicity + snapshot flow.
+    58→
+    59→---
+    60→Task ID: 1 (foundation)
+    61→Agent: Z.ai Code (orchestrator)
+    62→Task: Database schema, core domain libraries, auth/security, all REST APIs, frontend foundation
+    63→
+    64→Work Log:
+    65→- prisma/schema.prisma: full domain model (Word/Sense/translations/examples/Category tree/SemanticRelation, Student + ActivityToken + StudentSessionToken, VocabularySet(+items), Activity, Assignment, ActivitySession(answerKey server-only), StudentSenseState(FSRS fields + status), ReviewLog, LearningEvent(idempotent id, sequence, version)); pushed to SQLite; migration SQL generated at prisma/migrations/0001_init/migration.sql (Postgres-portable).
+    66→- src/lib/core/fsrs.ts: FSRS-4.5 (17 weights), retrievability, intervals, learning steps, pure + deterministic.
+    67→- src/lib/core/learning-state.ts: ASSIGNED→ENCOUNTERED→LEARNING→REVIEWING→MASTERED (+RETIRED), documented MASTERED rule, teacher-override precedence (holds until next review).
+    68→- src/lib/core/events.ts: versioned event schema v1, all required event types, zod validation, idempotency via client eventId.
+    69→- src/lib/core/result-processor.ts: single shared review pipeline (all activities) → same StudentSenseState + ReviewLog (cross-activity learning). Rating mapping documented.
+    70→- src/lib/activities/registry.ts: ActivityModule contract + 4 modules (Flashcards self-rated; Memory server-validated pairs w/ practice-miss rule; Quiz server-side distractors+grading; Fill-blank normalized server-side evaluation). Answer keys server-only. Seeded deterministic RNG.
+    71→- src/lib/core/selection.ts: shared selection service (MANUAL/SET/FILTERS/STUDENT_DUE/STUDENT_DIFFICULT/STUDENT_ASSIGNED) with descendant category expansion.
+    72→- src/lib/core/session-service.ts: session lifecycle, sanitized items, event append (idempotent+sequenced), answer pipeline (grade→events→FSRS→aggregates in 1 tx), mirror persistence, completion, pause.
+    73→- Auth: scrypt passwords; teacher opaque session cookies (httpOnly/SameSite=Lax, sha256-stored, revocable) + CSRF header check on mutations; student 32-byte CSPRNG tokens sha256-stored, regenerate/revoke; activity tokens PERMANENT/EXPIRING/SINGLE_USE enforced server-side; secondary StudentSessionToken minted by activity-link bootstrap (never leaks master token).
+    74→- Security: middleware.ts security headers (CSP, X-Frame-Options DENY, Permissions-Policy denying camera/mic/display-capture, HSTS in prod); in-memory sliding-window rate limiter per route class; zod validation on all inputs; object-level authorization via assertStudentOwnership.
+    75→- APIs: auth (login/logout/me/change-password), internal realtime-auth (shared secret), teacher (students CRUD+token lifecycle+profile+states+bulk commands, dashboard, vocabulary search, sense detail, taxonomy, distributions, sets CRUD+items, activities CRUD w/ preview, assignments w/ links, monitor sessions+snapshot, events feed, reviews audit, export csv/xlsx/json, import validate/commit), student (me/dashboard, sessions CRUD, events batch (FORBIDDEN answer events), answer, mirror, complete, pause), activity-link validate/session.
+    76→- Frontend foundation: hash router, TeacherAuth/StudentAuth contexts, typed api-client.ts + client-types.ts (CONTRACT for UI agents), shared ui-bits (StatCard/Badges/BarList/EmptyState/format helpers), app-shell route map, home view, teacher login, student-help, activity-link entry, page.tsx.
+    77→- Fixed all src/ TypeScript errors; tsc clean for src/.
+    78→
+    79→Stage Summary:
+    80→- Backend COMPLETE and type-clean. Contracts frozen: src/lib/api-client.ts + src/lib/client-types.ts + ui-bits.tsx. Realtime service running on :3003 (Task 2-b). Vocabulary pipeline in progress (Task 2-a). Next: teacher UI (3-a), student UI + activities (3-b), seed data + loader, docs, deploy.
+    81→
+    82→---
+    83→Task ID: 3-b
+    84→Agent: general-purpose (student-ui)
+    85→Task: STUDENT experience + all four ACTIVITY players (React 19 / Next 16 / TS / Tailwind 4 / shadcn) — Task 3-b of the English–Polish Learning Platform.
+    86→
+    87→Work Log:
+    88→- Read frozen contracts first (worklog, api-client.ts, client-types.ts, ui-bits.tsx, hash-router.ts, student-auth.tsx, app-shell.tsx, shadcn ui/*); did not modify any of them.
+    89→- src/lib/client-mirror.ts: createMirrorPublisher({sessionId, activityType}) → {publish, close}; 250ms trailing debounce; on flush increments a monotonic version (start Date.now(), Math.max(v+1, now)) and emits socket `mirror:publish` {token, sessionId, activityType, version, state} via lazily-created io('/?XTransformPort=3003', {transports:['websocket','polling']}) AND REST studentApi.mirror as authoritative fallback; socket connect_error ⇒ socketBroken flag (REST-only); every path try/catch — mirror failures never block gameplay.
+    90→- src/views/student/student-app.tsx (replaced placeholder): entry flow — entryToken ⇒ enter() with spinner "Checking your link…"; invalid/missing token ⇒ kind error card ("This link is invalid or no longer active. Ask your teacher for a new one."); covers the bare /s/activity mount without a provider token (no infinite spinner). Authenticated: route /^\/s\/activity\/<id>/ ⇒ ActivityPlayer; else StudentShell + Dashboard/My words (internal tab state); fetches full studentApi.dashboard() (reloads when returning from an activity); startSession() wraps studentApi.createSession → navigate(`/s/activity/${id}`), ApiClientError NOTHING_TO_PRACTICE mapped to friendly toast; logout clears token → navigate('/').
+    91→- src/views/student/student-shell.tsx: sticky top bar (AngluPol logo, desktop Dashboard/My-words tabs with due badge, student name chip, 44px logout), mobile bottom tab bar (56px targets, amber due badge), max-w-3xl content, footer "Learn English · Twój prywatny link jest poufny", emerald accent, 16px base.
+    92→- src/views/student/dashboard-view.tsx: greeting by first name; PROMINENT emerald "Due for review" card (big count, nextDueAt relative, Start review session → FLASHCARDS/DUE) + "all caught up" variant; My assignments list (title, activity-type badge, due relative — rose when <24h, Start → ASSIGNMENT session, Done state); Quick practice — 4 activity cards opening a practice-setup Dialog (scope chips Due now / Assigned & new / Learning / All my words / By CEFR level with multi-select A1..C2 chips; size chips: items 6–20, pairs 4–10) → SELF_PRACTICE createSession; Progress card (LEARNING/REVIEWING/MASTERED count chips, mastered % ProgressBar, recent sessions with scores, encouragement + tip copy). English UI throughout; ≥44px touch targets; responsive 1→2 col grids.
+    93→- src/views/student/my-words-view.tsx: typed fetch helper for GET /api/student/words (Authorization bearer + X-Requested-With, ?filter=due / ?status=LEARNING|REVIEWING|MASTERED); filter chips (All/Due now/Learning/Reviewing/Mastered); per-word rows: lemma + Polish, StatusBadge, "due now" badge or next review relative, streak 🔥 and lapses; 404 ⇒ graceful "coming soon" EmptyState (endpoint ships from orchestrator); loading/error/empty states.
+    94→- src/views/activities/activity-player.tsx (shell): loads session (resume from items+currentIndex+counts); COMPLETED ⇒ SessionComplete; type guards over sanitized unknown items route to the 4 players; PlayerFrame contract {answer, track, publish, reportProgress, setPaused, complete, paused, startIndex/startCorrect/startIncorrect}; header = exit (AlertDialog → abandonSession → dashboard), title, index/total + ProgressBar, correct/incorrect chips, pause button; full-screen "Paused — Resume" overlay; answer() gateway counts learningState transitions (statusBefore≠statusAfter) and shows throttled (8s) micro-toast "Word moved to Reviewing · next review in 2d"; lifecycle events (CARD_SHOWN w/ senseId+direction) batched (flush at 4 events or 2s, on complete/unmount) via studentApi.sendEvents with uuid eventIds; completion via studentApi.complete({score, finalMirror:{...state, finished:true}}) → SessionComplete (fallback to local summary + error toast if the call fails); shared ACTIVITY_CSS (3D flip, pop, confetti keyframes) with @media (prefers-reduced-motion: reduce) disabling all of it.
+    95→- flashcards-player.tsx: 3D CSS flip respecting reduced-motion; front = big text + explicit EN→PL / PL→EN chip + pos hint; reveal via card tap / Reveal button / Space; back = answer + definition; grade buttons Again(1, rose)/Hard(2, amber)/Good(3, emerald)/Easy(4) with 1–4 keyboard shortcuts (space=reveal); answer({senseId, payload:{itemId, rating}, direction, responseTimeMs, rating}); FlashcardsMirror published per state change; CARD_SHOWN per card (Set-ref dedup vs StrictMode double-effects).
+    96→- memory-player.tsx: responsive board grid 2/3/4 cols; states hidden(?)→flipped(amber)→matched(emerald)/failed(rose); local same-senseId check for instant feedback, then answer({senseId, payload:{senseId, cardA, cardB, attempts}}); rating 0 ⇒ practice miss: brief rose flash, pair stays, attempts++, mistakes++; rating 1 ⇒ both cards failed-out (greyed, words visible); mismatch of two different senses fails out only the first card's pair and flips the other back; server "correct" always obeyed; score = matchedPairs*100 − mistakes*20 (min 0) in a live score strip; complete when matched+failed == pairCount with score; MemoryMirror published; resume deterministically resolves first N senses from server counters (board stays completable).
+    97→- quiz-player.tsx: big prompt + toggleable definition hint + direction chip; ≥52px option buttons with numbered markers; on select → answer({itemId, payload:{itemId, optionId}, direction, responseTimeMs}); correctOptionId from feedback.correctOptionId ?? correctAnswer; correct = emerald + pop, wrong choice = rose, others dimmed; auto-advance 1.2s; QuizMirror per state.
+    98→- fillblank-player.tsx: sentence with inline bordered input (autoCapitalize/autoComplete off, spellCheck=false, Enter=submit) + big input fallback for mobile; hint chip toggle; submit → answer({itemId, payload:{itemId, response}}); feedback card: emerald check + full sentence with answer filled, or rose with correct word underlined + full sentence; next via Enter/auto 1.4s; FillBlankMirror per state.
+    99→- session-complete.tsx: SVG score ring (emerald/amber/rose by pct), correct/incorrect counters, MEMORY shows points + %matched, learning-state change highlights ("N words moved forward…"), CSS-only confetti (36 deterministic pieces) for ≥80% (reduced-motion disables); buttons "Back to dashboard" (→ /s/<storedToken>) and "Practice again" (SELF_PRACTICE same type + itemCount/pairCount from config, scope ALL_MINE) → navigate to new session; also reachable for already-COMPLETED sessions on resume.
+   100→- Verification: `bunx tsc --noEmit` ⇒ ZERO errors in src/views/student/*, src/views/activities/*, src/lib/client-mirror.ts (remaining repo errors are Task 3-a teacher views in progress: missing assignments-view/monitor-view/data-view/settings-view, plus examples/ and skills/ pre-existing). `bun build src/views/student/student-app.tsx --target=browser` bundles the whole student graph (147 modules) cleanly. Root-page 500 in dev.log is caused solely by teacher-app's missing view modules (parallel agent), not by student files.
+   101→
+   102→Stage Summary:
+   103→- Student side COMPLETE: entry/auth flow, mobile-friendly shell, dashboard (due/assignments/quick-practice setup/progress), My Words (graceful 404), and all four activity players with server-graded answers, batched lifecycle events, live mirror (REST+socket, monotonic version), pause/exit, resume, completion summary + confetti, reduced-motion support, aria labels, ≥44px targets, no blue/indigo palette. Contract notes for orchestrator: (1) ACTIVITY_PAUSED/RESUMED events are already appended server-side by the pause endpoint, so the client does not double-send them; (2) My Words depends on the planned GET /api/student/words returning {words:[{senseId,lemma,polish,status,due,nextReviewAt,streak,lapses}]} with ?status=&filter=due — client degrades to "coming soon" on 404; (3) MEMORY resume cannot reconstruct WHICH pairs resolved from the session GET alone — client resolves the first N senses deterministically (game stays completable; consider exposing mirror state in the session GET later if fidelity matters); (4) "Practice again" defaults scope to ALL_MINE since createSession source/scope is not persisted on the session.
+   104→
+   105→---
+   106→Task ID: 3-a
+   107→Agent: sonnet (teacher-ui)
+   108→Task: TEACHER STUDIO frontend (React 19 / Next 16 / TS / Tailwind 4 / shadcn) — route switch, shell layout, and all 11 teacher views: dashboard, students, student profile, vocabulary, sets, activities, assignments, live monitor, data import/export, settings.
+   109→
+   110→Work Log:
+   111→- Read frozen contracts first (worklog, api-client.ts, client-types.ts, ui-bits.tsx, hash-router.ts, teacher-auth.tsx); did not modify any of them. Found the view set mostly present from an earlier partial 3-a pass; audited every file against the 3-a spec, fixed the 3 defects found, and completed the one missing file.
+   112→- CREATED src/views/teacher/settings-view.tsx (was missing — teacher-app import failed the whole route): change-password form (current/new/confirm, client validation with ≥8 chars + mismatch alerts, aria-invalid, disabled-until-valid submit, toast on success/failure via authApi.changePassword), security notes card, sign-out card with AlertDialog confirm → logout() → navigate("/"); emerald accent, h-10 (40px) targets, labels htmlFor all inputs.
+   113→- FIXED student-profile-view.tsx TS errors (2× TS2322): SummaryShape.counts was a rigid 5-key object but studentsApi.get returns counts: Record<string, number> → widened to Record<string, number> (counts not read numerically in header/dialog; the StatCards use StudentProfileResponse.counts which stays fully typed).
+   114→- FIXED students-view.tsx spec gap: TokenOnceDialog (show-once private URL) had no copy affordance → added CopyButton (teacher-shell helper) with toast feedback next to Done, satisfying "private URL ${origin}/#/s/${token} + copy button + one-time warning".
+   115→- Verified no `any`, loading/empty/error per fetch, AlertDialog on destructive actions (deactivate, token revoke/regenerate, set delete, assignment cancel, import commit, activity delete), emerald-only accent, overflow-x-auto tables, max-h-96 lists, aria-labels on icon-only buttons.
+   116→- Monitor realtime verified against contract: use-monitor-socket.ts POSTs /api/teacher/monitor/token (X-Requested-With), io('/?XTransformPort=3003',{auth:{kind:'teacher',token},transports:['websocket','polling']}), monitor:join/monitor:sync {teacherToken,sessionId} on connect & session change, monitor:leave on cleanup, resubscribe on reconnect, mirror:update/mirror:snapshot reconciled by version vs the 5s REST snapshot; 404 token endpoint / unauthorized / connect_error → automatic 3s monitorApi.snapshot polling with visible transport pill ("Live · realtime" / "Live · polling (3s)"). monitor-view renders projections defensively (parseMirror with num/str/bool/strArr guards + safe defaults): Flashcards big front/revealed back + progress + rating chip; Memory mini-grid colored hidden(slate "?")/flipped(amber)/matched(emerald)/failed(rose) + pairs progress + score; Quiz prompt + options highlighted only when answered; FillBlank sentence + response + correctness + correct answer.
+   117→- Sanity checks: `bunx tsc --noEmit | grep src/views/teacher` → ZERO errors (remaining repo errors are pre-existing in examples/ + skills/). `bun build src/views/teacher/teacher-app.tsx --target=browser` → clean 147+-module bundle. Note: /api/teacher/monitor/token route handler does not exist yet (only …/monitor/sessions) — owned by orchestrator; the UI degrades to polling until it ships.
+   118→
+   119→Stage Summary:
+   120→- Teacher Studio COMPLETE: teacher-app route switch (incl. /teacher/students/<id> and /teacher/monitor/<sessionId> deep links), collapsible sidebar shell with mobile sheet + account menu, dashboard (KPIs, state pipeline chips, live sessions → monitor, event feed, CEFR BarList), students roster (search/status tabs/state chips/due badge/token lifecycle/create + show-once URL with copy), full student profile (edit/activate, tabs: overview, vocabulary states with row menu + checkbox bulk bar via statesBulk, due, difficult, sessions, assignments, distributions, performance), vocabulary browser (search, CEFR chips, POS select, 3-level category tree, optional student context with studentState chips, paginated table, sense detail dialog, add-to-set), sets (grid/create/detail with mini-picker add + remove + delete), activities (module cards, 4-step create wizard with preview, assign dialog with multiselect + link-type + link-result dialog, 409-aware delete), assignments (status filter, cancel/reopen/extend), live monitor (realtime per contract above + polling fallback), data (CSV/Excel/JSON export, validation-first import with report + commit), settings (password change + sign out). Gaps for orchestrator: (1) ship POST /api/teacher/monitor/token (UI already consumes it; polls gracefully meanwhile); (2) student-profile Reviews tab (eventsApi.reviews) intentionally skipped as spec-optional — totalReviews is shown in overview; (3) stateTotals footer in students table is per-page only (API has no aggregate).
+   121→
+   122→---
+   123→Task ID: 3-b
+   124→Agent: sonnet (student-ui)
+   125→Task: STUDENT experience + 4 ACTIVITY players — second pass: audit the earlier 3-b implementation against the frozen spec, fix deviations, verify zero tsc errors in scope files.
+   126→
+   127→Work Log:
+   128→- Read frozen contracts first (worklog.md, api-client.ts, client-types.ts, ui-bits.tsx, hash-router.ts, student-auth.tsx, app-shell.tsx, shadcn ui/*); did not modify any of them. Found all 11 in-scope files already present from the earlier attempt and tsc-clean; audited each against the task spec and fixed 7 deviations:
+   129→- src/lib/client-mirror.ts: createMirrorPublisher now accepts BOTH the spec signature (sessionId, activityType) and the options-object form ({sessionId, activityType, debounceMs}); behavior unchanged (250ms trailing debounce, monotonic version = max(v+1, Date.now()), lazy io('/?XTransformPort=3003',{transports:['websocket','polling']}), emit 'mirror:publish' {token,sessionId,activityType,version,state} + REST studentApi.mirror, all errors swallowed, close() disconnects).
+   130→- student-shell.tsx: footer now renders the spec-required sentence "Your private link is personal — keep it safe." (was Polish-only and hidden on mobile); visible on mobile with safe-area padding above the bottom tab bar.
+   131→- dashboard-view.tsx: practice-setup size selector switched from chips to a real shadcn Slider (items 6–20, pairs 4–10, live value bubble + aria-valuetext) per spec "size slider"; "learning" progress chip recolored sky → teal (no blue-family hues anywhere in student UI).
+   132→- memory-player.tsx: practice miss now plays a brief ROSE SHAKE (new .elp-shake keyframes applied to the inner word span so the 3D flip transform is not clobbered), attempts++ preserved; failed-out pairs (server rating 1) fade to opacity-60 grayscale to read as "removed from active board" while keeping words visible for learning.
+   133→- activity-player.tsx: added elp-shake keyframes + reduced-motion opt-out to ACTIVITY_CSS; REMOVED the informational learning-state toast ("Word moved to Reviewing…") — toasts are now strictly error-only per spec; state transitions are still counted (stateChangesRef) and reported in the SessionComplete summary; fixed header JSX indentation.
+   134→- fillblank-player.tsx: added the spec-required explicit Next button on the feedback card (advances immediately, cancels the 1.4s auto-advance timer; hidden on the last item where completion takes over).
+   135→- my-words-view.tsx: merged a duplicated ui-bits import line (cosmetic).
+   136→- Verified server contracts before relying on them: session-service.pauseSession appends ACTIVITY_PAUSED/ACTIVITY_RESUMED server-side (client must NOT double-send) and the MEMORY grader returns rating null for a first failed attempt (practice miss) / AGAIN(1) when attempts >= 2 → the player's rating-1 fail-out branch is correct, including the cross-sense mismatch case (fails out only the first card's pair, flips the unrelated card back).
+   137→- Verification: `bunx tsc --noEmit` → ZERO errors in src/views/student/*, src/views/activities/*, src/lib/client-mirror.ts (and no src/ errors at all now that 3-a teacher views landed; remaining repo errors are pre-existing examples/ + skills/). `bun build src/views/student/student-app.tsx --target=browser` and `bun build src/views/activities/activity-player.tsx` both bundle cleanly.
+   138→
+   139→Stage Summary:
+   140→- Student side audit-complete and spec-conformant: entry flow (Checking your link… / invalid-link card), shell (spec footer text, mobile tabs, no blue/indigo), dashboard (due card, assignments w/ red <24h urgency, quick-practice dialog with scope chips + CEFR chips + size slider, progress card), My Words (bearer-authed /api/student/words with graceful 404), and all four players (server-graded answers only, batched CARD_SHOWN events, error-only toasts, pause/exit/resume, debounced REST+socket mirror, completion summary w/ confetti ≥80%, reduced-motion support). Known gaps unchanged from the earlier pass: MEMORY resume reconstructs board progress deterministically (server does not expose which pairs resolved via session GET); "Practice again" defaults scope ALL_MINE (source/scope not persisted on session); My Words depends on the planned orchestrator endpoint (degrades to "coming soon" on 404).
+   141→
+   142→---
+   143→Task ID: 4
+   144→Agent: sonnet (ops-docs)
+   145→Task: Operational deliverables — backups + restore + restore-drill tooling, Docker/Compose/Caddy deployment configuration, .env.example, the complete documentation set (16 docs) and root README.
+   146→
+   147→Work Log:
+   148→- Read worklog + codebase first (schema.prisma, Caddyfile, registry.ts, fsrs.ts, learning-state.ts, events.ts, result-processor.ts, api-utils.ts, rate-limit.ts, middleware.ts, events/answer routes, export/import routes, activity-link routes, auth/student.ts, seed/load-vocabulary/seed-demo, pipeline run_all/sources/process/report.json, realtime README, next.config.ts, .env) so every doc states actual paths/names/limits. Did NOT modify any existing code file (git shows only pre-existing .gitignore dirt).
+   149→- BACKUPS (req 39): scripts/backup.sh (set -euo pipefail; pg_dump -Fc → backups/postgres/elp-<ts>.dump for postgres URLs; SQLite fallback via `sqlite3 .backup` else cp → backups/sqlite/…db.gz; tar+gz of data/processed/*.json,*.csv + prisma/migrations → backups/files/…tar.gz; MANIFEST.txt entries ts+path+sha256+size; BACKUP_RETAIN=14 per dir; 0700/0600 perms; logging; run via `bun run backup`). scripts/restore.sh (refuses without `--i-understand-this-overwrites-data`; pg_restore -d $DATABASE_URL --clean --if-exists --no-owner --no-privileges; SQLite restore with safety copy + PRAGMA integrity_check; --files extracts to a staging dir with printed manual instructions). scripts/verify-restore.sh (restore drill: newest dump → throwaway DB elp_restore_test_<dump-ts>, \dt + counts for Sense/Student/StudentSenseState/ReviewLog/LearningEvent, WARN vs FAIL semantics (Sense=0 = FAIL), trap-guaranteed DROP, exit 0/1; SQLite variant temp-file + integrity_check + counts). ALL THREE tested live in this sandbox (SQLite mode): backup produced manifest-verified archives, --files staging extraction verified, SQLite restore round-trip verified, refusal-without-flag verified; fixed one pipefail-related retention bug found during the live run.
+   150→- docs/BACKUPS.md (190 lines): what's backed up, manifest format, cron (02:30 daily backup / Sun 03:15 verify) + systemd note, credential protection, full restore procedures (postgres/sqlite/files), the restore-test contract, RPO≤24h / RTO≈15–30min table.
+   151→- DEPLOYMENT (req 38/49): Dockerfile (oven/bun:1; stages deps→build→runner + `realtime` target; standalone output; prisma generate at build; postgresql-client+openssl in runner; chmod +x entrypoint in-image; comments documenting that oven/bun has no node → bun runs server.js and `bunx --bun prisma migrate deploy`). docker-compose.yml (YAML-validated): postgres:16-alpine w/ volume+pg_isready healthcheck, app (target runner, DATABASE_URL assembled from POSTGRES_*, INTERNAL_API_SECRET, depends_on healthy, entrypoint runs migrate deploy), realtime (target realtime, expose 3003 internal-only, NEXT_APP_URL=http://app:3000), caddy:2 mounting deploy/Caddyfile (80/443, cert volumes) — includes the XTransformPort dev-gateway-vs-prod-caddy comment block. deploy/Caddyfile: {$SITE_DOMAIN} site, XTransformPort handler → realtime:3003, default → app:3000, HSTS header, automatic-HTTPS notes. deploy/entrypoint.sh (pg_isready loop → migrate deploy → exec server; chmod note for host use). .env.example: DATABASE_URL (sqlite dev abs/relative + postgres prod), POSTGRES_*, SEED_TEACHER_*, INTERNAL_API_SECRET, FSRS_REQUEST_RETENTION, BACKUP_RETAIN, SITE_DOMAIN, APP_PORT, APP_URL, NODE_ENV, REALTIME_PORT — comment per var.
+   152→- DOCS (req 48/49), 16 files in docs/, each 90–190 lines, factual per the code read: ARCHITECTURE (ASCII core-vs-activities diagram, module map w/ paths, answer→events→FSRS→state→dashboard flow, route-handlers-vs-FastAPI ADR, SQLite/Postgres, 5 documented deviations incl. hash-routing + sidecar realtime), DATABASE (4 ownership islands, every model w/ purpose+indexes, ERD, SQLite→Postgres path, ops notes), API (conventions, error envelope codes, rate-limit classes, full method/path/auth/request/response/error reference for auth, internal, all teacher/*, all student/*, activity-link/*, health — built from the actual route files), INSTALL (bun setup → .env → db push → pipeline → load → seed → seed-demo → both dev servers → gateway `/?XTransformPort=3003` note → verification), DEPLOY (compose step-by-step, HTTPS, env, migrations, first-run checklist incl. CHANGE SEEDED TEACHER PASSWORD, scaling), ENVIRONMENT (every var + which-process-reads-what matrix), MIGRATIONS (push vs migrate dev vs deploy, how 0001_init was made, Postgres provider switch steps, failure playbook), ACTIVITY-ARCHITECTURE (full ActivityModule contract, per-activity rating mappings incl. memory practice-null rule, answerKey secrecy, 6-step add-a-5th-activity guide), EVENTS (schema v1 field table, 11 types, eventId idempotency, server sequencing, ANSWER_* restriction w/ rationale, examples), FSRS (weights, forgetting curve, requested retention, state fields, learning steps [1,10], MASTERED rule, override precedence, cross-activity sharing), REALTIME (topology, fail-closed auth, protocol tables, version monotonicity, reconnect/ring-buffer resync, NO-MEDIA + privacy), VOCABULARY-PIPELINE (13 steps, sources+licenses+provenance, CEFR ladder/categories/templates heuristics from process.py, re-run cmds, QC report fields, exports), MAINTENANCE (schedule table, vocab refresh/taxonomy, students/teachers ops, hygiene SQL, health endpoints, troubleshooting table, log rotation, upgrade playbook), TESTING (20 verified-live E2E flows table, known-limitation statement, concrete unit/integration/e2e test-case tables for CI), SECURITY (threat model, student token model, teacher sessions, CSRF, rate-limit table, headers, object authz, answer-key secrecy, secrets, out-of-scope incl. 2FA).
+   153→- README.md (root): overview, dev+prod quickstarts, repo map, docs index table, demo credentials note, scope exclusions (audio), data-source license notes.
+   154→- Corrections flagged to orchestrator (documented in the docs, code untouched): (1) prisma/schema.prisma datasource provider is "sqlite" and migrations carry SQLite dialect (DATETIME) — production `prisma migrate deploy` needs the one-time provider switch to "postgresql" + Postgres-baseline migration (docs/MIGRATIONS.md §3, DATABASE §4, DEPLOY §3); (2) prisma/migrations/ lacks migration_lock.toml — `migrate deploy` expects it; one `bun run db:migrate` in dev creates it (docs/MIGRATIONS.md §2); (3) oven/bun images ship no node → compose/entrypoint use `bun server.js` + `bunx --bun prisma migrate deploy` instead of the literal `prisma migrate deploy && node server.js` (commented in Dockerfile/compose); (4) registry RNG is seeded per-build from randomBytes (session-deterministic because items/answerKey are persisted), not from the session id as an earlier worklog entry implied; (5) sqlite3 CLI absent in this sandbox — backup.sh falls back to cp, verify-restore.sh fails closed with install hint.
+   155→
+   156→Stage Summary:
+   157→- Task 4 COMPLETE: 24 files created, zero existing files modified. Ops: backup/restore/verify-restore trio (exec bits set, live-tested in SQLite mode, manifest + retention + 0600 perms working). Deploy: multi-stage bun Dockerfile (runner + realtime targets), compose with healthy-gated app + internal-only realtime + Caddy automatic HTTPS, prod Caddyfile mirroring the dev XTransformPort contract, guarded entrypoint, annotated .env.example. Docs: 16 markdown files + README covering architecture, DB, API surface (from actual routes), install, deploy, env, migrations, activity contract, events, FSRS, realtime, pipeline, maintenance, testing strategy, security, backups. Known limitation carried honestly: automated test suites remain uncommitted, specified for CI in docs/TESTING.md. Open items for orchestrator: Postgres provider switch + migration_lock.toml before first compose boot; optionally add `sqlite3` to ops hosts for integrity-checked drills.
+   158→
+   159→---
+   160→Task ID: 5 (verification + fixes)
+   161→Agent: Z.ai Code (orchestrator)
+   162→Task: Browser E2E verification, bug fixes, final acceptance
+   163→
+   164→Work Log:
+   165→- Browser E2E via agent-browser (desktop + 375px mobile):
+   166→  ✅ Home → teacher login → dashboard (real KPIs) → students roster → student profile (tabs, live state counts)
+   167→  ✅ Student private link entry (#/s/<token>) → dashboard (assignments, due card, quick practice)
+   168→  ✅ Flashcards: deal → flip → reveal → 4-button self-grade → FSRS updated (stability 3.7145, due +4d, status ASSIGNED→REVIEWING)
+   169→  ✅ Memory: board deal → flips → practice-miss rule (rating 0) → server-validated match (rating 3)
+   170→  ✅ Quiz: server-side grading, NO answer-key leak (verified JSON), distractors
+   171→  ✅ Fill-in-the-Blank: normalized server evaluation, correct-answer reveal
+   172→  ✅ Live monitor: "Live · realtime" socket via Caddy gateway; mirror published (v=monotonic, studentId-validated); teacher saw live board/flips; REST fallback polling
+   173→  ✅ Events: full chain ACTIVITY_STARTED→CARD_SHOWN→ANSWER_SUBMITTED→ANSWER_CORRECT→QUESTION_COMPLETED; duplicate-idempotency; forbidden answer events rejected on batch endpoint
+   174→  ✅ Cross-activity learning: mixed answers from 4 activities moved the SAME senses through ENCOUNTERED/LEARNING/REVIEWING (profile counts)
+   175→  ✅ Export CSV/JSON/XLSX (12MB/3.8MB/12MB); Import VALIDATE (row-level errors) + COMMIT; CSRF enforced on mutations
+   176→  ✅ Backup + restore drill PASSED (integrity ok, Sense=15642 rows etc.)
+   177→- Bugs found & FIXED during verification:
+   178→  1. Hydration mismatch on deep links → router rewritten with useSyncExternalStore (SSR-safe)
+   179→  2. Answer pipeline transaction timeout (5s default) → single max-sequence lookup per batch + {timeout: 20s}; FSRS now persists on answer
+   180→  3. Dashboard "2000% accuracy" → event-type double counting fixed (33.3% now)
+   181→  4. Function words ("and" etc.) had awkward template examples → 36 curated function-word examples added; pipeline re-run idempotent; loader refresh pass upgraded 71 senses
+   182→  5. Lint: `module` variable renames, setState-in-effect fixes (key-prop reset, render-time adjustment) → 0 errors, 0 warnings
+   183→  6. verify-restore.sh sqlite3-CLI dependency → python3 stdlib fallback
+   184→- Final state: tsc 0 errors in src/, eslint clean, all golden paths browser-verified.
+   185→
+   186→Stage Summary:
+   187→- Platform COMPLETE per docs/REQUIREMENTS-CHECKLIST.md (50/50 requirements: 47 ✅, 3 🟡 documented deviations/limitations).
+   188→- Demo credentials: teacher@anglopol.local / AngluPol2024! ; student links in data/processed/demo-links.json.
+   189→- Realtime requires gateway access (preview panel / Caddy :81) — direct :3000 access degrades monitor to 3s polling by design.
+   190→
+   191→---
+   192→Task ID: 6 (QA + fixes + gamification + styling round)
+   193→Agent: Z.ai Code (orchestrator)
+   194→Task: Assess project status, browser QA (agent-browser), fix bugs, then extend with new features + detailed styling polish.
+   195→
+   196→Work Log:
+   197→- STATUS ASSESSMENT: worklog showed 50/50 requirements delivered in Task 5. All services verified healthy (Next dev :3000, realtime :3003, DB, backup artifacts). Full browser QA executed: home → teacher login → all 9 teacher views → student private link → dashboard → flashcards (flip/grade/complete) → memory/quiz/fillblank answer paths (API-level) → mobile 375px (student + teacher). One infra incident: the Next dev server died mid-session (unrelated to code; port 3000 stopped listening) — restarted detached via setsid; note for future rounds: plain `&` background jobs are killed when the shell command exits, use setsid.
+   198→
+   199→- BUGS FOUND & FIXED (verification included):
+   200→  1. CRITICAL — answer pipeline: appendEvents used the global `db` client inside db.$transaction → SQLite write-lock contention stalled EVERY answer ~15.1s AND its swallowed exceptions silently dropped ALL ANSWER_* events (event-log hole for analytics/audit). Fix: appendEvents gained an optional Prisma client param; the transaction passes `tx`; catch now rethrows anything except P2002. Verified: latency 15.1s → 0.29s (52x); ANSWER_SUBMITTED/CORRECT/QUESTION_COMPLETED now persist for flashcards, quiz, fillblank; memory practice-miss path intact (rating 0, 0.13s).
+   201→  2. Dashboard accuracy 3330% — client double-multiplied the already-percent API field; fixed in teacher dashboard-view.
+   202→  3. Flashcards header counters (progress x/10, ✓/✗) never updated — reportProgress was only invoked at completion; added per-answer call. Same latent bug fixed in quiz-player and fillblank-player.
+   203→  4. Function-word data quality: quiz prompt for "of" showed mined garbage ("filiżanka herbaty"). Pipeline (process.py) now forces curated-func translations to be THE primary for function words (with exact-duplicate promotion edge case); curated.py fixes ("see"→"widzieć, zobaczyć", "to"→"do (kierunek), dla (cel)", "of"→"z, ze (dopełniacz)"). Pipeline re-run (97s, idempotent) + loader gained a translations refresh pass (36 senses repaired, idempotent — 2nd run = 0 changes). Quiz builder also gained a distractor ambiguity guard (normalized-equality + first-variant conflict detection both against the answer and among options).
+   204→
+   205→- NEW FEATURES (all core-owned, server-authoritative):
+   206→  • Gamification — xp/streakDays/streakLastDay on Student (db push), src/lib/core/gamification.ts (pure functions: xpForSession 10+2/correct cap 40 → ≤50/session; nextStreak UTC-day logic; levels every 150 XP + titles), wired into completeSession (award in response), student dashboard (level medallion + XP bar + streak flame + studiedToday), SessionComplete (+XP banner, level-up callout, streak line), teacher students table Motivation column + profile header chips. Full loop browser-verified: session complete → "+16 XP · Level 1 · streak 1 day ✓" → dashboard shows 16/150 XP.
+   207→  • Per-student CSV progress report — GET /api/teacher/students/[id]/report (summary block + 18-column FSRS detail), Download button in profile header; tested (200, 4.5KB, 41 entries).
+   208→  • Quiz keyboard shortcuts 1-4 + H(hint) with visible kbd badges; FillBlank Enter-to-advance after feedback.
+   209→  • Resume ACTIVE/PAUSED sessions from student dashboard history (Resume pill → /s/activity/:id).
+   210→  • Public stats endpoint /api/teacher/public-stats (aggregate counts only, 30/min rate limit class public:stats).
+   211→
+   212→- STYLING DETAILS:
+   213→  • Home: animated gradient-mesh hero, gradient headline, floating flashcards (parallax CSS float, xl-only to avoid overlap), count-up stat band (15,642 meanings / 15,457 words / 4 activities), staggered section reveals, per-feature tinted icon chips with hover glow, sticky blurred header.
+   214→  • Shared StatCard upgraded (hover lift, top accent line, icon chip) — teacher KPI row now has colored icons; EmptyState upgraded (icon slot, soft bg).
+   215→  • Teacher login: mesh background, entrance animation, focus rings, active-scale buttons.
+   216→  • globals.css: elp-rise/elp-float keyframes, hero-mesh, elp-scroll scrollbars — all reduced-motion aware.
+   217→  • Mobile QA repeated (375px): student gamification strip, teacher KPI cards, home hero all clean.
+   218→
+   219→- VERIFICATION: eslint 0 problems; tsc 0 errors in src/; bun scripts/load-vocabulary.ts idempotent; pipeline re-run idempotent; all 4 activities answer paths re-tested post-fix; flashcards played end-to-end in browser (100%, XP awarded); quiz keyboard answering verified; Resume verified; report CSV downloaded; public-stats live.
+   220→
+   221→Stage Summary:
+   222→- Platform remains 50/50 per docs/REQUIREMENTS-CHECKLIST.md (post-delivery maintenance log appended there).
+   223→- Critical production bug (answer stall + event loss) is FIXED and regression-checked; docs updated (API.md: report/public-stats/award; new docs/GAMIFICATION.md).
+   224→- Remaining known risks: (1) interactive-transaction + SQLite latency makes concurrent writes serialize — acceptable at classroom scale, Postgres removes it; (2) dev server must be started detached (setsid) if it dies; (3) event-log rows for sessions answered BEFORE the fix are permanently absent (documented; FSRS/ReviewLog data was unaffected).
+   225→- Recommended next round: teacher-side "review forecast" chart (7-day due schedule) in student profile, Memory keyboard support (1-9 flip), optional dark theme via next-themes, and E2E capture of the monitor with two browser contexts.
+   226→
+   227→---
+   228→Task ID: 7 (review forecast + memory keyboard + dark theme round)
+   229→Agent: Z.ai Code (orchestrator)
+   230→Task: Status assessment + browser QA, then next-step features: 7-day review forecast (teacher+student), Memory keyboard navigation, dark theme with toggles; docs + worklog.
+   231→
+   232→Work Log:
+   233→- STATUS/QA: services healthy (:3000 next-server, :3003 realtime). API smoke tests fast (student dash 19ms, teacher dash 30ms, vocab search 165ms). Browser pass: home, student dashboard, login → no regressions from round 6. Dev tools overlay error counter clean.
+   234→
+   235→- FEATURE 1 — Review forecast (7-day FSRS schedule):
+   236→  • APIs: teacher profile route + student dashboard route now return `forecast: [{date,count}×7]` (UTC-day buckets computed in JS from StudentSenseState.nextReviewAt — SQLite/Postgres portable).
+   237→  • UI: new shared `ForecastChart` (ui-bits) — 7 vertical CSS bars, "Today" highlighted with darker emerald gradient, counts + weekday labels, per-bar title tooltips, reduced-motion friendly.
+   238→  • Teacher: student profile Overview tab gains "Review forecast" card (grid row with accuracy-by-activity).
+   239→  • Student: dashboard gains "Your week ahead" card under the due-review hero, with a learner-friendly explainer line.
+   240→  • Verified live: Alice forecast {today:1, +1d:3, +4d:16}; profile card renders (light); student card renders (light+dark).
+   241→
+   242→- FEATURE 2 — Memory keyboard navigation (ARIA grid pattern):
+   243→  • Roving tabindex across the board (`focusIdx` state, highlight ring), Arrow keys move (±1 horizontal, ±4 vertical, wrap), DOM focus moves WITH the highlight (gridRef.querySelector.focus()) so Enter/Space natively activate the highlighted card — first implementation moved only the visual highlight which made Enter flip the wrong card; caught in browser testing and fixed.
+   244→  • Board aria-label + visible hint line (desktop only). Click/touch flow unchanged. Verified: 0→→↓ then Enter flipped card #5.
+   245→
+   246→- FEATURE 3 — Dark theme (styling mandate):
+   247→  • next-themes already in deps: ThemeProvider (class strategy, defaultTheme light, enableSystem off) in layout.tsx; new `theme-toggle.tsx` using useSyncExternalStore for SSR-safe mounted state (avoids the set-state-in-effect lint rule); toggles mounted in home header, teacher topbar, student topbar; persisted via localStorage.
+   248→  • Dark palette: emerald-tinted token block (.dark) + a plain-CSS "utility remap layer" in globals.css translating the app's hardcoded light utilities under `.dark` (bg-white + alpha variants, slate surfaces/text/borders, from-slate-50 gradient stops, emerald/amber/rose/violet/teal/sky/orange tint families, hero mesh, scrollbars). Page-wash gradients also got explicit `dark:from-[#111815] dark:to-[#13261e]/40` utilities (a bare `--tw-gradient-from` override for `.from-white` proved unreliable through the CSS pipeline — root cause of a light band behind dark content; fixed by explicit dark: utilities on the 4 wrapper files).
+   249→  • Verified in browser (1280×800 + earlier 375px habits): home hero (mesh glow, floating cards, stat band), student dashboard (gamification strip, forecast, due card), teacher dashboard (KPIs, pipeline chips, live sessions, events), teacher profile, flashcards player (front/back, grade buttons), session-complete with confetti + XP banner. Light mode byte-for-byte unchanged visually (toggled back and compared).
+   250→
+   251→- INFRA NOTES: Turbopack served a STALE CSS chunk for a while after edits (same chunk URL, old content) — restart of the dev server cleared it; if CSS edits don't appear, restart dev server rather than debugging phantom issues. Theme survives restarts (localStorage).
+   252→
+   253→- DOCS: docs/THEMING.md (new), docs/GAMIFICATION.md already existed; API.md student-dashboard row now documents `forecast`; README docs index gained GAMIFICATION.md + THEMING.md rows.
+   254→
+   255→- VERIFICATION: eslint 0 problems; tsc 0 errors in src/; forecast API verified via curl; memory keyboard verified via agent-browser key presses; dark/light toggling verified across 6 surfaces; flashcards graded in dark (+12 XP awarded → 28 total).
+   256→
+   257→Stage Summary:
+   258→- Platform remains 50/50 core-complete; this round added: 7-day review forecast (teacher+student), memory keyboard accessibility, full dark theme with per-surface toggles, plus a new shared ForecastChart component.
+   259→- Known limitations: (1) the utility-remap approach means brand-new light utility classes need a matching `.dark` remap (documented in docs/THEMING.md "Rules for new views"); (2) the amber XP banner on the completion screen intentionally stays light in dark mode (highlight card look); (3) Turbopack CSS chunk staleness can confuse verification — restart dev server if CSS changes don't show.
+   260→- Recommended next round: two-browser-context live-monitor E2E capture (teacher+student simultaneously) to regression-test the mirror through the gateway; teacher "class overview" heatmap (students × 7 days); bulk-assign activity to multiple students; consider system-theme option (enableSystem) once dark QA is complete.
+   261→
+   262→---
+   263→Task ID: 8 (QA + heatmap + practice-dialog UX + live/idle sessions round)
+   264→Agent: Z.ai Code (orchestrator)
+   265→Task: Status assessment + agent-browser QA, then bug-fix or feature work: picked "stable → extend": teacher class-activity heatmap, QA-driven practice-dialog UX fix, live/idle session hygiene, styling details.
+   266→
+   267→Work Log:
+   268→- STATUS/QA: All services healthy (:3000 next-server 44ms, :3003 realtime, :81 Caddy gateway). Browser sweep via agent-browser: home → teacher login → teacher dashboard (KPIs, pipeline, live sessions) → students table → student private link (dashboard, gamification, forecast) → flashcards practice (flip via Space, grade via "3" key, progress 1/10 ✓1, answers24h 26→27 server-confirmed). No build/runtime errors; tsc 0 errors in src/, eslint clean.
+   269→- FALSE ALARM INVESTIGATED (valuable QA finding): clicking "Start practice" seemed to do nothing for Alice. Root cause: the dialog defaulted to scope "DUE", Alice had 0 due words → server correctly answered 422 NOTHING_TO_PRACTICE with a toast that auto-dismissed before inspection. NOT a bug — but a real UX blind spot (silent dead-end default). Fixed this round (below).
+   270→- Data cross-check: teacher pipeline shows GLOBAL counts (Alice 7 assigned + Bartek 25 = 32) while student scopeCounts are PER-STUDENT (7+13=20) — verified both against raw SQLite; no inconsistency.
+   271→
+   272→- FIX/FEATURE 1 — Practice dialog scope awareness (student):
+   273→  • API: GET /api/student/dashboard now returns `scopeCounts:{due,assigned,learning,all}` — computed from the already-fetched status groupBy + dueList (zero extra queries).
+   274→  • Dialog: each scope chip carries a live count badge (emerald pill, white-on-selected); dialog OPENS on the first non-empty scope (DUE→ASSIGNED→LEARNING→ALL_MINE) instead of always DUE; helper line under chips ("20 words ready in this group."); when the selected scope is empty the Start button disables and an amber inline hint explains per-scope ("Nothing is due right now — pick another group of words." / CEFR variant: "Pick at least one CEFR level above."). role=status for SR announcement. Toast-only surprise eliminated.
+   275→  • Verified in browser: badges (0/20/21/41), smart default skip, guard disables Start, counts update live after grading (assigned 20→19, learning 21→22), full start→flip→grade loop works; light + dark screenshots checked.
+   276→
+   277→- FEATURE 2 — Class activity heatmap (teacher dashboard):
+   278→  • API: GET /api/teacher/heatmap?days=7 (3–30 clamp) — active students × UTC-day buckets of graded answers ({count, correct%}), aggregated in JS from LearningEvent (SQLite/Postgres portable, no raw events shipped).
+   279→  • UI: new `src/views/teacher/class-heatmap.tsx` — pure CSS table grid (no chart lib): emerald intensity scale (0/≤2/≤5/≤10/20+), counts inside cells, "Today" column highlighted with ring + emerald label, weekend empty cells dimmed, per-cell title + aria-label tooltips ("Alice · Sat, Sep 12 · 72 answers · 88% correct"), top-mover gets an amber flame total badge, row hover lifts cells and underlines the name, click row → student profile, legend (Less→More) + hint line. Card placed between KPI row and pipeline; sr-only caption for a11y.
+   280→  • Verified live: Alice 72 answers today @88%, Bartek zero-row renders correctly; light + dark both screenshot-checked (cells stay saturated in dark like GitHub's dark heatmap; chrome uses remapped classes only).
+   281→
+   282→- FEATURE 3 — Live vs idle sessions (teacher dashboard):
+   283→  • API: activeSessions rows now include `updatedAt`.
+   284→  • UI: sessions with no interaction for 45min+ are "idle" — gray dot, "idle 4h" relative stamp, opacity dim, sorted after live ones; header shows "4 live" (pulsing badge) + "16 idle" (gray badge with explainer tooltip); card copy updated (idle sessions stay resumable by design). formatIdle helper (m/h/d).
+   285→
+   286→- STYLING DETAILS: count badges (selected: bg-white/25 text-white; idle chip: emerald-100), amber guard strip with lightbulb icon, heatmap intensity ring + ring-offset tuned per theme, legend swatches, flame badge — all classes either already dark-remapped or explicit dark: variants (THEMING.md rule respected).
+   287→
+   288→- DOCS: docs/API.md — added heatmap endpoint row, scopeCounts in student dashboard row, updatedAt note on teacher dashboard row.
+   289→
+   290→- VERIFICATION: bunx tsc --noEmit → 0 errors in src/; bun run lint → 0 problems; heatmap API curl-verified (login → 200, correct bucketing incl. correct=null on empty days); full practice start→answer loop re-tested post-change; dev.log free of runtime errors.
+   291→
+   292→Stage Summary:
+   293→- Platform remains 50/50 per docs/REQUIREMENTS-CHECKLIST.md; round 8 adds: teacher class-activity heatmap (new API + component), practice-dialog scope counts + empty-scope guard (QA-driven UX fix), live/idle session split on teacher dashboard.
+   294→- No open bugs from this round's QA. The 422 NOTHING_TO_PRACTICE path is now nearly unreachable from the UI (guard disables Start first).
+   295→- Known notes: heatmap counts only graded answers (correct != null) by design; heatmap capped at 60 active students per request; live/idle threshold is a UI-level 45min heuristic (no schema change).
+   296→- Recommended next round: E2E capture of live monitor with two browser contexts through the gateway (still pending from round 7); per-activity accuracy strip under the heatmap; optional system-theme (enableSystem) now that dark QA is stable; student-facing "class leaderboard" is possible from heatmap data but check privacy expectations first.
+   297→

@@ -43,10 +43,37 @@ start at Level 1 "Beginner".
 - `GET /api/teacher/students/[id]/report` (CSV) → includes `# xp` /
   `# streak_days` summary lines.
 
+## Achievements (added round 9)
+
+Eight milestone badges, pure function `computeAchievements` over
+server-aggregated stats (`src/lib/core/gamification.ts`) — no client trust,
+no new event scans (reuses the dashboard's groupBy + a completed-sessions
+select):
+
+| id | Title | Unlock rule |
+| --- | --- | --- |
+| first-session | First Steps | 1 completed session |
+| perfect-round | Perfect Round | 100% score in a session with ≥ 6 graded answers (`PERFECT_ROUND_MIN_ANSWERS`) |
+| streak-3 | On a Roll | 3-day streak |
+| streak-7 | Week Warrior | 7-day streak |
+| correct-100 | Century Club | 100 `ANSWER_CORRECT` events all-time |
+| sharpshooter | Sharpshooter | ≥ 85% accuracy over ≥ 50 graded answers |
+| collector-50 | Word Collector | 50 senses met (ENCOUNTERED or beyond) |
+| mastered-1 | Word Master | first MASTERED sense |
+
+Response shape on `GET /api/student/dashboard` →
+`achievements: [{ id, title, description, unlocked, progress (0–100), current, target }]`.
+Locked badges render with a progress bar; the "closest badge" hint picks the
+highest-`progress` locked badge. Memory practice-only misses never count as
+graded answers (they emit no `ANSWER_*` event), so they never distort
+Sharpshooter.
+
 ## UI
 
-- Student dashboard: level medallion + XP progress bar + streak flame
-  (`dashboard-view.tsx`).
+- Student dashboard: level medallion (conic-gradient XP ring) + XP progress
+  bar + streak flame (`dashboard-view.tsx`); achievements grid
+  (`achievements-card.tsx`) with unlocked shine sweep, locked progress bars
+  and a closest-badge hint.
 - Session complete screen: "+XP" banner, level-up callout, streak status
   (`session-complete.tsx`).
 - Teacher students table: "Motivation" column (XP + streak chips);

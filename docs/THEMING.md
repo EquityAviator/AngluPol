@@ -38,3 +38,15 @@ existing users until they opt in.
    pattern; if you introduce a NEW tint family or surface class, add its
    `.dark` remap in the same PR.
 3. Respect `prefers-reduced-motion` for any animation (existing keyframes do).
+
+## Remap inventory (round 9 additions)
+
+- `bg-slate-200`, `bg-slate-50/70`, `text-emerald-200` — achievement tiles.
+- `--xp-ring-track` CSS var — conic-gradient track of the student level ring
+  (`:root` light, `.dark` override; consumed inline in `dashboard-view.tsx`).
+- `elp-pop` keyframes — pop-in used by flashcard answers + badge tiles
+  (referenced by views before it was defined; now defined and
+  reduced-motion aware).
+- Unlocked badge gradients use explicit `dark:from-/via-/to-` utilities on
+  the element (small surfaces; the generic gradient-stop remaps stay
+  untouched).

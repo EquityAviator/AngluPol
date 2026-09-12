@@ -106,3 +106,77 @@ export interface SessionAward {
   streakDays: number;
   streakIncreased: boolean;
 }
+
+// ============================================================================
+// Achievements — milestone badges computed from already-aggregated student
+// stats (no new event scans on the client; the server owns the truth).
+// Pure & deterministic: same stats → same badge states.
+// ============================================================================
+
+export interface AchievementStats {
+  xp: number;
+  streakDays: number;
+  /** sessions with status COMPLETED */
+  sessionsCompleted: number;
+  /** ANSWER_CORRECT events all-time */
+  correctAnswers: number;
+  /** ANSWER_CORRECT + ANSWER_INCORRECT events all-time (graded answers) */
+  gradedAnswers: number;
+  /** senses whose state is ENCOUNTERED or beyond (met at least once) */
+  wordsMet: number;
+  /** senses currently MASTERED */
+  masteredWords: number;
+  /** best session score (%) among COMPLETED sessions with ≥ perfectRoundMin graded answers */
+  bestScorePct: number | null;
+  gradedAnswersOfBestSession: number;
+}
+
+export interface AchievementDef {
+  id: string;
+  title: string;
+  description: string;
+  /** current/target for the progress bar; null target = boolean milestone */
+  current: (s: AchievementStats) => number;
+  target: (s: AchievementStats) => number;
+}
+
+export const PERFECT_ROUND_MIN_ANSWERS = 6;
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  { id: "first-session", title: "First Steps", description: "Complete your first practice session", current: (s) => s.sessionsCompleted, target: () => 1 },
+  { id: "perfect-round", title: "Perfect Round", description: `Score 100% in a session of ${PERFECT_ROUND_MIN_ANSWERS}+ answers`, current: (s) => (s.bestScorePct != null && s.gradedAnswersOfBestSession >= PERFECT_ROUND_MIN_ANSWERS ? s.bestScorePct : 0), target: () => 100 },
+  { id: "streak-3", title: "On a Roll", description: "Study 3 days in a row", current: (s) => s.streakDays, target: () => 3 },
+  { id: "streak-7", title: "Week Warrior", description: "Study 7 days in a row", current: (s) => s.streakDays, target: () => 7 },
+  { id: "correct-100", title: "Century Club", description: "Answer 100 questions correctly", current: (s) => s.correctAnswers, target: () => 100 },
+  { id: "sharpshooter", title: "Sharpshooter", description: "Keep 85%+ accuracy over 50+ answers", current: (s) => (s.gradedAnswers >= 50 ? Math.round((s.correctAnswers / s.gradedAnswers) * 100) : 0), target: () => 85 },
+  { id: "collector-50", title: "Word Collector", description: "Meet 50 different word meanings", current: (s) => s.wordsMet, target: () => 50 },
+  { id: "mastered-1", title: "Word Master", description: "Master your first word with FSRS", current: (s) => s.masteredWords, target: () => 1 },
+];
+
+export interface AchievementView {
+  id: string;
+  title: string;
+  description: string;
+  unlocked: boolean;
+  /** 0–100; 100 ⇔ unlocked */
+  progress: number;
+  current: number;
+  target: number;
+}
+
+export function computeAchievements(s: AchievementStats): AchievementView[] {
+  return ACHIEVEMENTS.map((a) => {
+    const cur = Math.max(0, Math.floor(a.current(s)));
+    const tgt = Math.max(1, Math.floor(a.target(s)));
+    const progress = Math.max(0, Math.min(100, Math.round((cur / tgt) * 100)));
+    return {
+      id: a.id,
+      title: a.title,
+      description: a.description,
+      unlocked: progress >= 100,
+      progress,
+      current: cur,
+      target: tgt,
+    };
+  });
+}

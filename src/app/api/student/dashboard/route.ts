@@ -3,14 +3,14 @@
 
 import { NextRequest } from "next/server";
 import { db, jsonOk, handleApiError, requireStudent } from "@/lib/api-utils";
-import { gamificationView } from "@/lib/core/gamification";
+import { gamificationView, computeAchievements, PERFECT_ROUND_MIN_ANSWERS } from "@/lib/core/gamification";
 
 export async function GET(req: NextRequest) {
   try {
     const ctx = await requireStudent(req);
     const now = new Date();
 
-    const [assignments, dueList, counts, recentSessions, student, forecastRows] = await Promise.all([
+    const [assignments, dueList, counts, recentSessions, student, forecastRows, eventCounts, completedSessions] = await Promise.all([
       db.assignment.findMany({
         where: { studentId: ctx.studentId, status: { in: ["ASSIGNED", "IN_PROGRESS"] } },
         orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
@@ -44,6 +44,17 @@ export async function GET(req: NextRequest) {
         },
         select: { nextReviewAt: true },
       }),
+      // achievement aggregates: graded answer totals (correct vs incorrect)
+      db.learningEvent.groupBy({
+        by: ["type"],
+        where: { studentId: ctx.studentId, type: { in: ["ANSWER_CORRECT", "ANSWER_INCORRECT"] } },
+        _count: { _all: true },
+      }),
+      // achievement aggregates: completed sessions for best-score tracking
+      db.activitySession.findMany({
+        where: { studentId: ctx.studentId, status: "COMPLETED", score: { not: null } },
+        select: { score: true, correctCount: true, incorrectCount: true },
+      }),
     ]);
 
     const c: Record<string, number> = {};
@@ -73,6 +84,32 @@ export async function GET(req: NextRequest) {
       all: totalActive,
     };
 
+    // achievements — pure core function over server-aggregated stats
+    const correctByType: Record<string, number> = {};
+    for (const row of eventCounts) correctByType[row.type] = row._count._all;
+    const correctAnswers = correctByType["ANSWER_CORRECT"] ?? 0;
+    const incorrectAnswers = correctByType["ANSWER_INCORRECT"] ?? 0;
+    let bestScorePct: number | null = null;
+    let gradedAnswersOfBestSession = 0;
+    for (const s of completedSessions) {
+      const graded = s.correctCount + s.incorrectCount;
+      if (graded >= PERFECT_ROUND_MIN_ANSWERS && (bestScorePct === null || (s.score ?? 0) > bestScorePct)) {
+        bestScorePct = s.score;
+        gradedAnswersOfBestSession = graded;
+      }
+    }
+    const achievements = computeAchievements({
+      xp: student?.xp ?? 0,
+      streakDays: student?.streakDays ?? 0,
+      sessionsCompleted: completedSessions.length,
+      correctAnswers,
+      gradedAnswers: correctAnswers + incorrectAnswers,
+      wordsMet: (c["ENCOUNTERED"] ?? 0) + (c["LEARNING"] ?? 0) + (c["REVIEWING"] ?? 0) + (c["MASTERED"] ?? 0),
+      masteredWords: c["MASTERED"] ?? 0,
+      bestScorePct,
+      gradedAnswersOfBestSession,
+    });
+
     return jsonOk({
       student: { id: ctx.studentId, name: ctx.name },
       gamification: gamificationView(student?.xp ?? 0, student?.streakDays ?? 0, student?.streakLastDay ?? null, now),
@@ -88,6 +125,7 @@ export async function GET(req: NextRequest) {
       nextDueAt: dueList[0]?.nextReviewAt ?? null,
       forecast,
       scopeCounts,
+      achievements,
       progress: {
         assigned: c["ASSIGNED"] ?? 0,
         encountered: c["ENCOUNTERED"] ?? 0,
