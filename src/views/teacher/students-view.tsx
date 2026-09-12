@@ -11,6 +11,7 @@ import {
   Flame,
   KeyRound,
   Link2,
+  Medal,
   Plus,
   RefreshCw,
   Search,
@@ -533,6 +534,17 @@ export default function StudentsView() {
                           title={s.streakLastDay ? `Last study day ${s.streakLastDay}` : "No streak yet"}
                         >
                           <Flame className={cn("size-3", s.streakDays > 0 ? "text-orange-500" : "text-slate-400")} aria-hidden /> {s.streakDays}d
+                        </span>
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums",
+                            s.badges.unlocked > 0
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                              : "border-slate-200 bg-slate-50 text-slate-500",
+                          )}
+                          title={`${s.badges.unlocked} of ${s.badges.total} achievement badges unlocked`}
+                        >
+                          <Medal className={cn("size-3", s.badges.unlocked > 0 ? "text-emerald-600" : "text-slate-400")} aria-hidden /> {s.badges.unlocked}/{s.badges.total}
                         </span>
                       </div>
                     </td>

@@ -146,3 +146,42 @@ Status legend: ✅ implemented & verified · 🟡 implemented with documented li
 - Defined the previously-referenced-but-missing `elp-pop` keyframes (reduced-
   motion aware); new dark remaps (`bg-slate-200`, `bg-slate-50/70`,
   `text-emerald-200`) documented in `docs/THEMING.md`.
+
+### Round 10 — teacher achievement visibility + leaderboard + system theme
+
+**QA verification (no open bugs beyond the mobile fix below):**
+- Full browser sweep: home → teacher login → dashboard → all 9 teacher views →
+  student link → dashboard → My words; light + dark; tsc 0 / eslint 0; dev.log
+  clean.
+
+**QA-driven fix:**
+- **Mobile horizontal overflow (375px) on the teacher dashboard** — the
+  live-sessions/recent-events grid items (shadcn Cards) had `min-width:auto`,
+  so the truncate-rows' intrinsic min-content (≈389px) widened the grid track
+  → page scrollWidth 455 at 375px. Fix: `[&>*]:min-w-0` on the grid. Swept
+  all 9 teacher routes + student profile + student views at 375px afterwards:
+  all clean.
+
+**New features:**
+- **Teacher achievement visibility** — shared loader
+  (`src/lib/achievement-stats.ts`) computes the exact same badge stats the
+  student dashboard uses: students table Motivation column gains an
+  `unlocked/total` medal chip; student profile gains a header chip + an
+  "Achievements" card (compact tiles, progress bars) on the Overview tab;
+  profile API returns the full `achievements` view list.
+- **Teacher-only class leaderboard** — `GET /api/teacher/leaderboard`
+  (+ dashboard card): ranks active students by graded answers over the
+  window with accuracy bars, XP, streak flame chips, completed sessions;
+  rank 1–3 medal styling + crown for #1; rows link to profiles. Students
+  never see rankings (privacy-gated by design, documented).
+- **System theme option** — `enableSystem` on the ThemeProvider; the toggle
+  now cycles light → dark → system (Sun/Moon/Monitor icons) with an emerald
+  dot marking "following system". Verified with media emulation
+  (`set media dark` → system state renders dark).
+
+**Styling details:**
+- Leaderboard medal chips (gold/silver/bronze gradients), amber #1 activity
+  bar, crown icon, studied-today flame chips, staggered row entrances.
+- Profile badge mini-tiles share one icon catalog with the student card
+  (`src/components/shared/badge-icons.ts`) — identical artwork both sides.
+- Theme toggle hover scale + distinct icon per state.

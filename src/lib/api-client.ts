@@ -137,6 +137,8 @@ export const dashboardApi = {
     request<{ cefr: { key: string; count: number }[]; pos: { key: string; count: number }[]; categories: { id: string; name: string; namePl: string; count: number }[] }>("/api/teacher/stats/distributions"),
   heatmap: (days = 7) =>
     request<import("./client-types").ClassHeatmapResponse>(`/api/teacher/heatmap?days=${days}`),
+  leaderboard: (days = 7) =>
+    request<import("./client-types").LeaderboardResponse>(`/api/teacher/leaderboard?days=${days}`),
 };
 
 export const vocabularyApi = {

@@ -78,3 +78,20 @@ Sharpshooter.
   (`session-complete.tsx`).
 - Teacher students table: "Motivation" column (XP + streak chips);
   profile header shows XP and streak with the last study day.
+
+## Teacher visibility (added round 10)
+
+Achievements are teacher-visible in three places, all powered by
+`src/lib/achievement-stats.ts` (one shared loader → identical counts on both
+sides of the glass):
+
+- **Students table** — Motivation column gains a `medal unlocked/total` chip
+  (emerald when > 0).
+- **Student profile** — header chip `x/y badges` + an "Achievements" card on
+  the Overview tab (compact tiles with progress bars and tooltips).
+- **Class leaderboard** (`GET /api/teacher/leaderboard`) — **teacher-only**
+  ranking by graded answers in the window (XP, streak, accuracy, completed
+  sessions as context). Deliberately NOT exposed to students: no student API
+  returns rankings, keeping the classroom competitive element opt-in for the
+  teacher's own insight ("who is putting in the work") rather than a public
+  scoreboard.

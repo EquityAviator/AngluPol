@@ -65,12 +65,12 @@ Errors: `401 UNAUTHORIZED` (bad secret), `400 BAD_JSON`.
 
 | Method & path | Auth | Request | Response |
 | --- | --- | --- | --- |
-| GET `/api/teacher/students` | teacher | `?search=&status=&page=` | `{students:[…], total, page}` with state counts + due counts |
+| GET `/api/teacher/students` | teacher | `?search=&status=&page=` | `{students:[…], total, page}` with state counts + due counts + `badges:{unlocked,total}` per student |
 | POST `/api/teacher/students` | teacher | `{name, level?, notes?}` | `{student, token}` — **raw private-URL token, shown once** |
 | GET `/api/teacher/students/:id` | teacher | — | `{student, counts, sessions, assignments}` |
 | PATCH `/api/teacher/students/:id` | teacher | `{name?, level?, notes?, active?}` | `{student}` |
 | POST `/api/teacher/students/:id` | teacher | action dispatch: `{action:"regenerate-token"\|"revoke-token"\|"deactivate"\|"activate", …}` | `{student, token?}` (token only on regenerate) |
-| GET `/api/teacher/students/:id/profile` | teacher | — | `{profile, counts, recentSessions, performance}` |
+| GET `/api/teacher/students/:id/profile` | teacher | — | `{profile, counts, recentSessions, performance, forecast, achievements}` — badge view list (same rules as the student sees) |
 | POST `/api/teacher/students/:id/token` | teacher | `{action:"regenerate"\|"revoke"}` | `{token?}` — one-time display on regenerate |
 | GET `/api/teacher/students/:id/states` | teacher | `?status=&due=&page=` | `{states:[LearningStateDTO], total}` |
 | POST `/api/teacher/students/:id/states` | teacher | bulk: `{action:"assign"\|"retire"\|"set-status", senseIds[], status?}` | `{updated}` |
@@ -90,6 +90,7 @@ enforced), `422 VALIDATION_ERROR`.
 | GET `/api/teacher/vocabulary/senses/:id` | teacher | — | full sense: translations, examples, categories, relations |
 | GET `/api/teacher/taxonomy` | teacher | — | `{tree:[Category…]}` 3-level |
 | GET `/api/teacher/stats/distributions` | teacher | `?studentId?` | CEFR / status / activity distributions |
+| GET `/api/teacher/leaderboard` | teacher | `?days=7` (3–30) | `{days, generatedAt, rows:[{studentId,name,level,xp,streakDays,studiedToday,answers,accuracy,sessionsCompleted}]}` — **teacher-only** ranking by graded answers in the window (students never see it) |
 | GET `/api/teacher/events` | teacher | `?studentId=&sessionId=&type=&page=` | paginated event feed |
 | GET `/api/teacher/reviews` | teacher | `?studentId=&page=` | `ReviewLog` audit trail |
 | GET `/api/teacher/public-stats` | public (30/min) | — | aggregate vocabulary counts only (`{senses, words, activityTypes}`) — no student data |

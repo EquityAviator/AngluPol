@@ -5,6 +5,7 @@
 
 import { NextRequest } from "next/server";
 import { db, jsonOk, handleApiError, requireTeacher, ApiError } from "@/lib/api-utils";
+import { achievementStatsForStudents, achievementsView } from "@/lib/achievement-stats";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -155,6 +156,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       for (const [date, count] of buckets) forecast.push({ date, count });
     }
 
+    // badge progress with the SAME core rules as the student's own dashboard
+    const statsMap = await achievementStatsForStudents([
+      { id: student.id, xp: student.xp, streakDays: student.streakDays },
+    ]);
+    const achievements = achievementsView(statsMap.get(student.id)!);
+
     return jsonOk({
       student: {
         id: student.id, name: student.name, notes: student.notes, level: student.level,
@@ -171,6 +178,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       },
       totalReviews: reviewCountTotal,
       forecast,
+      achievements,
       due: dueRows.map((r) => ({
         senseId: r.senseId,
         lemma: r.sense.word.lemma,

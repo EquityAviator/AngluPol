@@ -15,17 +15,20 @@ import {
   ChevronRight,
   Download,
   Flame,
+  Medal,
   MoreHorizontal,
   Pencil,
+  Trophy,
   UserRoundCheck,
   UserRoundX,
   Zap,
 } from "lucide-react";
 import { studentsApi } from "@/lib/api-client";
-import type { LearningStateRow, StudentProfileResponse } from "@/lib/client-types";
+import type { AchievementView, LearningStateRow, StudentProfileResponse } from "@/lib/client-types";
 import { ACTIVITY_LABELS, type ActivityTypeValue } from "@/lib/client-types";
 import { navigate } from "@/lib/hash-router";
 import { cn } from "@/lib/utils";
+import { BADGE_ICONS } from "@/components/shared/badge-icons";
 import SimpleBarChart from "@/components/shared/simple-bar-chart";
 import {
   BarList,
@@ -117,14 +120,18 @@ interface SummaryShape {
 
 function ProfileHeader({
   summary,
+  badges,
   onEdit,
   onToggleActive,
 }: {
   summary: SummaryShape;
+  badges?: AchievementView[];
   onEdit: () => void;
   onToggleActive: () => void;
 }) {
   const s = summary.student;
+  const badgeCount = badges?.filter((b) => b.unlocked).length ?? 0;
+  const badgeTotal = badges?.length ?? 0;
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
@@ -166,6 +173,14 @@ function ProfileHeader({
             <Flame className={cn("size-3.5", s.streakDays > 0 ? "text-orange-500" : "text-slate-400")} aria-hidden />
             <span className="tabular-nums">{s.streakDays}-day streak</span>
           </span>
+          {badgeCount > 0 && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-emerald-800"
+              title={`${badgeCount} of ${badgeTotal} achievement badges unlocked`}
+            >
+              <Medal className="size-3.5 text-emerald-600" aria-hidden /> {badgeCount}/{badgeTotal} badges
+            </span>
+          )}
           <span>Last access <span className="font-medium text-foreground">{formatRelative(s.lastAccessAt)}</span></span>
           <span>Joined {formatDateTime(s.createdAt)}</span>
           <span className="font-mono text-xs">token ···{s.tokenHint ? s.tokenHint.slice(-4) : ""}</span>
@@ -837,6 +852,8 @@ function OverviewTab({ profile }: { profile: StudentProfileResponse }) {
     value: v.correct + v.incorrect > 0 ? Math.round((v.correct / (v.correct + v.incorrect)) * 100) : 0,
   }));
 
+  const badgeUnlocked = profile.achievements?.filter((b) => b.unlocked).length ?? 0;
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
@@ -852,6 +869,28 @@ function OverviewTab({ profile }: { profile: StudentProfileResponse }) {
           hint={`${profile.totalReviews} total reviews`}
         />
       </div>
+
+      {/* achievements — same badge rules the student sees (teacher visibility) */}
+      {profile.achievements && profile.achievements.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Trophy className="size-4 text-amber-500" aria-hidden />
+              Achievements
+            </CardTitle>
+            <CardDescription>
+              {badgeUnlocked} of {profile.achievements.length} milestone badges unlocked — the same rules the student sees.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Badges">
+              {profile.achievements.map((b) => (
+                <BadgeMiniChip key={b.id} badge={b} />
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -981,6 +1020,7 @@ export default function StudentProfileView({ studentId }: { studentId: string })
     <div>
       <ProfileHeader
         summary={summary.data}
+        badges={profile.data?.achievements}
         onEdit={() => setEditOpen(true)}
         onToggleActive={() => {
           if (summary.data?.student.active) setConfirmDeactivate(true);
@@ -1057,5 +1097,50 @@ export default function StudentProfileView({ studentId }: { studentId: string })
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// BadgeMiniChip — compact badge tile for the teacher profile (teacher-side
+// visibility into the same achievements the student earns).
+// ---------------------------------------------------------------------------
+
+
+function BadgeMiniChip({ badge }: { badge: AchievementView }) {
+  const Icon = BADGE_ICONS[badge.id] ?? Medal;
+  return (
+    <li
+      className={cn(
+        "elp-pop flex items-center gap-2 rounded-lg border px-2.5 py-2",
+        badge.unlocked
+          ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-500/40 dark:bg-emerald-950/40"
+          : "border-dashed border-slate-300 bg-slate-50/60 opacity-80 dark:border-white/15 dark:bg-white/5",
+      )}
+      title={`${badge.title} — ${badge.description} (${badge.unlocked ? "unlocked" : `${badge.progress}%`})`}
+      aria-label={`${badge.title}: ${badge.description}. ${badge.unlocked ? "Unlocked" : `${badge.progress}% complete`}`}
+    >
+      <span
+        className={cn(
+          "flex size-7 shrink-0 items-center justify-center rounded-md",
+          badge.unlocked
+            ? "bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-sm"
+            : "bg-slate-200 text-slate-400 grayscale dark:bg-white/10 dark:text-slate-500",
+        )}
+        aria-hidden
+      >
+        <Icon className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className={cn("truncate text-xs font-bold", badge.unlocked ? "text-emerald-900 dark:text-emerald-200" : "text-slate-600 dark:text-slate-300")}>
+          {badge.title}
+        </p>
+        <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+          <div
+            className={cn("h-full rounded-full transition-[width] duration-500", badge.unlocked ? "bg-emerald-500" : "bg-amber-400")}
+            style={{ width: `${badge.progress}%` }}
+          />
+        </div>
+      </div>
+    </li>
   );
 }

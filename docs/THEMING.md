@@ -39,6 +39,18 @@ existing users until they opt in.
    `.dark` remap in the same PR.
 3. Respect `prefers-reduced-motion` for any animation (existing keyframes do).
 
+## Remap inventory (round 10 additions)
+
+- Theme toggle is now a three-state cycle (light → dark → system). In the
+  system state a small emerald dot marks that the OS preference is being
+  followed; `enableSystem` is on in `layout.tsx`.
+- Leaderboard rank medals use explicit `dark:` gradient/border utilities on
+  the element (no new remaps needed).
+- Grid-trap note: any new `grid` whose items contain truncate-rows needs
+  `[&>*]:min-w-0` on the grid (or `min-w-0` on items) — otherwise intrinsic
+  min-content widens the track on mobile (fixed on the teacher dashboard
+  live-sessions/recent-events grid, 375px QA).
+
 ## Remap inventory (round 9 additions)
 
 - `bg-slate-200`, `bg-slate-50/70`, `text-emerald-200` — achievement tiles.

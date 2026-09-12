@@ -12,6 +12,8 @@ import {
   ApiError,
 } from "@/lib/api-utils";
 import { createStudentToken } from "@/lib/auth/student";
+import { achievementStatsForStudents } from "@/lib/achievement-stats";
+import { computeAchievements } from "@/lib/core/gamification";
 
 export async function GET(req: NextRequest) {
   try {
@@ -67,11 +69,18 @@ export async function GET(req: NextRequest) {
         })
       : [];
 
+    // badge counts use the SAME core rules as the student's own dashboard
+    const badgeStats = await achievementStatsForStudents(
+      students.map((s) => ({ id: s.id, xp: s.xp, streakDays: s.streakDays })),
+    );
+
     const enriched = students.map((s) => {
       const counts: Record<string, number> = {};
       for (const c of statusCounts) {
         if (c.studentId === s.id) counts[c.status] = c._count._all;
       }
+      const stats = badgeStats.get(s.id);
+      const badgeViews = stats ? computeAchievements(stats) : [];
       return {
         ...s,
         counts: {
@@ -83,6 +92,10 @@ export async function GET(req: NextRequest) {
         },
         dueCount: dueCounts.find((d) => d.studentId === s.id)?._count._all ?? 0,
         activeSession: activeSessions.find((a) => a.studentId === s.id) ?? null,
+        badges: {
+          unlocked: badgeViews.filter((b) => b.unlocked).length,
+          total: badgeViews.length,
+        },
       };
     });
 

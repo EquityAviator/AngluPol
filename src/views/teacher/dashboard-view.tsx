@@ -18,6 +18,7 @@ import {
   RadioTower,
   RefreshCw,
   Target,
+  Trophy,
   Users,
   XCircle,
   type LucideIcon,
@@ -33,6 +34,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PageHeader, useAsyncData } from "./teacher-shell";
 import { ClassHeatmap } from "./class-heatmap";
 import { ActivityAccuracyStrip } from "./activity-accuracy";
+import { ClassLeaderboard } from "./class-leaderboard";
 
 type DashboardData = TeacherDashboardResponse;
 type Distributions = Awaited<ReturnType<typeof dashboardApi.distributions>>;
@@ -208,12 +210,13 @@ function RecentEventsCard({ data }: { data: DashboardData | null }) {
 
 export default function DashboardView() {
   const dashboard = useAsyncData(async () => {
-    const [overview, dist, heat] = await Promise.all([
+    const [overview, dist, heat, board] = await Promise.all([
       dashboardApi.overview(),
       dashboardApi.distributions(),
       dashboardApi.heatmap(7),
+      dashboardApi.leaderboard(7),
     ]);
-    return { overview, dist, heat };
+    return { overview, dist, heat, board };
   }, []);
 
   // light auto-refresh so the landing page stays fresh
@@ -337,11 +340,28 @@ export default function DashboardView() {
         </CardContent>
       </Card>
 
-      {/* Live sessions + recent events */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      {/* Live sessions + recent events — [&>*]:min-w-0 lets grid tracks shrink
+          below the rows' intrinsic min-content on narrow screens (375px QA fix) */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <LiveSessionsCard data={d} />
         <RecentEventsCard data={d} />
       </div>
+
+      {/* Class leaderboard (teacher-only ranking) */}
+      <Card className="mt-6">
+        <CardHeader className="pb-3">
+          <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+            <Trophy className="size-4 text-amber-500" aria-hidden />
+            Class leaderboard — last 7 days
+          </CardTitle>
+          <CardDescription>
+            Who is putting in the work. Ranked by answers; teacher-only ranking — students never see it.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <ClassLeaderboard rows={dashboard.data?.board.rows ?? []} days={dashboard.data?.board.days ?? 7} />
+        </CardContent>
+      </Card>
 
       {/* CEFR distribution */}
       <Card className="mt-6">

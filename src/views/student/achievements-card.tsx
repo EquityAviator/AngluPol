@@ -6,34 +6,12 @@
 // with progress bar. Reduced-motion aware; screen-reader friendly.
 // ============================================================================
 
-import {
-  Footprints,
-  Target,
-  Flame,
-  CalendarCheck2,
-  Medal,
-  Crosshair,
-  Backpack,
-  Crown,
-  Lock,
-  Trophy,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Lock, Trophy } from "lucide-react";
+import { BADGE_ICONS } from "@/components/shared/badge-icons";
 import type { StudentDashboard } from "@/lib/client-types";
 import { cn } from "@/lib/utils";
 
 type Achievement = StudentDashboard["achievements"][number];
-
-const BADGE_ICONS: Record<string, LucideIcon> = {
-  "first-session": Footprints,
-  "perfect-round": Target,
-  "streak-3": Flame,
-  "streak-7": CalendarCheck2,
-  "correct-100": Medal,
-  sharpshooter: Crosshair,
-  "collector-50": Backpack,
-  "mastered-1": Crown,
-};
 
 function BadgeTile({ a, index }: { a: Achievement; index: number }) {
   const Icon = BADGE_ICONS[a.id] ?? Trophy;

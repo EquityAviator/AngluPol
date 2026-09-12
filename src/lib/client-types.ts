@@ -53,6 +53,12 @@ export interface StudentRow {
   counts: { assigned: number; encountered: number; learning: number; reviewing: number; mastered: number };
   dueCount: number;
   activeSession: { type: ActivityTypeValue; startedAt: string } | null;
+  badges: { unlocked: number; total: number };
+}
+
+export interface AchievementView {
+  id: string; title: string; description: string;
+  unlocked: boolean; progress: number; current: number; target: number;
 }
 
 // ---- Vocabulary ----
@@ -195,6 +201,14 @@ export interface ClassHeatmapRow { id: string; name: string; total: number; days
 export interface ClassHeatmapActivity { activityType: ActivityTypeValue; answers: number; accuracy: number }
 export interface ClassHeatmapResponse { days: string[]; students: ClassHeatmapRow[]; byActivity: ClassHeatmapActivity[] }
 
+// ---- Teacher-only class leaderboard ----
+export interface LeaderboardRow {
+  studentId: string; name: string; level: string | null;
+  xp: number; streakDays: number; studiedToday: boolean;
+  answers: number; accuracy: number | null; sessionsCompleted: number;
+}
+export interface LeaderboardResponse { days: number; generatedAt: string; rows: LeaderboardRow[] }
+
 // ---- Student profile (teacher view) ----
 export interface StudentProfileResponse {
   student: {
@@ -205,6 +219,7 @@ export interface StudentProfileResponse {
   counts: { assigned: number; encountered: number; learning: number; reviewing: number; mastered: number };
   totalReviews: number;
   forecast: { date: string; count: number }[];
+  achievements: AchievementView[];
   due: { senseId: string; lemma: string; polish: string; dueAt: string | null; stability: number | null; difficulty: number | null; status: string }[];
   difficult: { senseId: string; lemma: string; polish: string; lapses: number; difficulty: number | null; streak: number; reviewCount: number; correctCount: number; status: string; stability: number | null }[];
   sessions: { id: string; type: ActivityTypeValue; status: string; startedAt: string; endedAt: string | null; score: number | null; correctCount: number; incorrectCount: number; title: string | null }[];
