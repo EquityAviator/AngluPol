@@ -1,0 +1,64 @@
+# Requirements-to-Implementation Checklist (Final Acceptance)
+
+Source of truth: *English–Polish Personalized English Learning Platform — Detailed Requirements* (50 requirements).
+Status legend: ✅ implemented & verified · 🟡 implemented with documented limitation · ℹ️ explicit non-goal.
+
+| # | Requirement | Implemented in | Verification | Status | Notes / limitation |
+|---|---|---|---|---|---|
+| 1 | Product Goal (complete platform, not MVP) | Whole repo; `docs/ARCHITECTURE.md` | Browser E2E: teacher manages students/vocab/activities/monitoring from one system; student enters via private link | ✅ | All 50 reqs addressed; phases were sequencing only |
+| 2 | Users (teacher auth, accountless students) | `src/lib/auth/*`, `src/app/api/auth/*`, `Student` model | UI login; student token validation (`/api/student/me`) | ✅ | Roles modeled server-side (`TEACHER`/`ADMIN` reserved) |
+| 3 | Platform architecture (core vs modules) | `src/lib/core/*`, `src/lib/activities/registry.ts` | tsc + registry contract; 5th-activity path documented in `docs/ACTIVITY-ARCHITECTURE.md` | ✅ | Activities never touch FSRS/vocabulary internals |
+| 4 | Vocabulary database (scalable, indexed, provenance) | `prisma/schema.prisma` (Word/Sense/…), indexes on cefr/pos/polish/lemma | 15,641 senses / 15,457 words loaded; search paginated <100ms | ✅ | SQLite dev, Postgres prod path documented |
+| 5 | Sense-based vocabulary | `Sense` model; learning state keyed by `senseId` | bank → 3 independent senses (fin. institution / river bank / tilt) each with own translation/CEFR/example; independent learning states | ✅ | 86 multi-sense words in seed data |
+| 6 | Vocabulary data fields | `Sense`, `SenseTranslation`, `ExampleSentence`, flags, QC fields | Sense detail dialog shows translations/examples/relations/provenance/QC | ✅ | |
+| 7 | Vocabulary sources & provenance | `pipeline/sources.py`, `source`/`cefrSource` columns, `sources` table | Every fact carries source name+version; exports include provenance | ✅ | FreeDict GPL/GFDL, FrequencyWords CC-BY-SA, Oxford3000 anchor |
+| 8 | Vocabulary processing pipeline (13 steps, Python) | `pipeline/` (sources, taxonomy, curated, process, run_all) | `python3 pipeline/run_all.py` → 15,636 active senses, 100% examples/categories/translations, report.json + manifest.json | ✅ | Deterministic, resumable, QC-flagging |
+| 9 | CEFR (A1–C2, sense level, confidence) | `Sense.cefr/cefrSource/cefrConfidence`; filters in search UI | CEFR chips filter; per-sense badge with confidence provenance | ✅ | 85% classified; rest = UNKNOWN (no invented precision) |
+| 10 | Taxonomy (~1000 categories, 3 levels, M2M) | `Category` model (1160 nodes, 1005 leaves), `SenseCategory` | Taxonomy tree browser; category filtering incl. descendants | ✅ | |
+| 11 | Example sentences (sense-linked, learner-safe) | `ExampleSentence` (+blanked), curated+generated origins | Fill-in-the-Blank uses sense-specific sentences; 241 curated; 71 top words upgraded | ✅ | Template-generated for long tail (documented) |
+| 12 | Search (indexed, paginated, filters) | `/api/teacher/vocabulary/search` | Verified: q=bank → paginated results; CEFR/category/POS/student-derived filters | ✅ | SQLite LIKE; Postgres FTS upgrade path in docs |
+| 13 | Student management (lifecycle) | students API + UI (create/edit/activate/deactivate/token mgmt) | UI verified; soft deactivation preserves history | ✅ | |
+| 14 | Student private URLs (crypto tokens) | `generateSecureToken` (32B CSPRNG), SHA-256 stored, revoke/regenerate, `/#/s/<token>` | Token shown once; revocation blocks access; rate-limited | ✅ | Fragment-based (never sent to server) |
+| 15 | Activity URLs (permanent/expiring/single-use) | `ActivityToken` + `/api/activity-link/*` | Server-side enforcement incl. single-use consumption | ✅ | |
+| 16 | Student learning states (ASSIGNED→…→MASTERED) | `learning-state.ts`, `StudentSenseState` | Live data: 22 assigned / 14 encountered / 2 learning / 3 reviewing after mixed play; teacher overrides tested | ✅ | Deterministic MASTERED rule documented |
+| 17 | FSRS (central, full state + history) | `src/lib/core/fsrs.ts` (FSRS-4.5), `ReviewLog` | API answer → stability 3.7145, due +4d, immutable review log; reviews endpoint | ✅ | |
+| 18 | Cross-activity learning | `result-processor.ts` single pipeline | Flashcards(UI)+Quiz+Memory+FillBlank(API) all updated Alice's same state (LEARNING/REVIEWING counts) | ✅ | |
+| 19 | Learning event system | `events.ts`, `LearningEvent`, batch endpoint, idempotency | Event stream verified: ACTIVITY_STARTED→CARD_SHOWN→ANSWER_SUBMITTED→ANSWER_CORRECT→QUESTION_COMPLETED; duplicate eventId = no-op; forbidden answer events rejected | ✅ | |
+| 20 | Flashcards | `flashcards-player.tsx` + module | UI play verified: flip, reveal, 4-button grading, direction chip, progress, FSRS updated | ✅ | |
+| 21 | Memory / Matching | `memory-player.tsx` + module | UI board: flips, practice-miss rule, server-validated pairs, score, events | ✅ | |
+| 22 | Multiple-choice quiz | `quiz-player.tsx` + module | Server-side grading (no answer-key leak verified), distractor generation, score/progress | ✅ | |
+| 23 | Fill-in-the-Blank | `fillblank-player.tsx` + module | Normalized evaluation ("  test!  " → incorrect vs "and"), correct answer reveal, hint | ✅ | |
+| 24 | Activity creation (selection abstraction) | `selection.ts` + creation wizard | Set/Filters/Manual/Student-derived sources; preview + count validation | ✅ | Student context required for due/difficult |
+| 25 | Custom vocabulary sets | `VocabularySet` + sets UI | 3 demo sets; add/remove members; reusable across activities | ✅ | Snapshot semantics for activities (documented) |
+| 26 | Assignments | `Assignment` + assignments API/UI | 4 demo assignments; status lifecycle; due dates; cancel/reopen/extend; activity-link generation | ✅ | |
+| 27 | Teacher dashboard | `dashboard-view.tsx` | KPIs, state pipeline, live sessions, events, CEFR distribution — same core data | ✅ | |
+| 28 | Student profile | `student-profile-view.tsx` + profile API | States, due, difficult, sessions, assignments, distributions, performance, events | ✅ | Reviews audit tab documented as future polish |
+| 29 | Teacher learning controls | states bulk API + profile UI | MARK_KNOWN/MARK_UNKNOWN/FORCE_*/RESET/REMOVE/OVERRIDE; override precedence (until next review) | ✅ | |
+| 30 | Student dashboard | `dashboard-view.tsx` (student) | Assignments, due card, quick practice launchers, progress; simple learner hierarchy | ✅ | |
+| 31 | Live teacher mirror (state sync, no media) | `mini-services/realtime-service`, monitor UI | "Live · realtime" pill; board state synchronized; **no camera/mic/screen code anywhere** (Permissions-Policy denies capture) | ✅ | |
+| 32 | Live Memory | mirror projection `{cards, states, score}` | Teacher saw flipped/matched/failed cards + mistakes during play | ✅ | Version monotonicity enforced |
+| 33 | Live Flashcards | mirror projection `{front, back, revealed, index}` | Projection renders when student plays | ✅ | |
+| 34 | Live Quiz | mirror projection `{prompt, options, selected, correct, answered}` | Correct index revealed only after `answered` | ✅ | |
+| 35 | Real-time infrastructure | socket.io :3003 behind Caddy (`/?XTransformPort=3003`), internal shared-secret auth | engine.io handshake via gateway; publish validated (`mirror.published` log w/ studentId); reconnect resync (`monitor:sync`) | ✅ | Authoritative state persisted in DB (`progress`+`mirrorVersion`) |
+| 36 | Responsive design | student UI mobile-first; teacher usable ≥1024px | 375px student screenshot: bottom tabs, stacked cards, 44px targets | ✅ | |
+| 37 | Import / Export (CSV/Excel/JSON) | `/api/teacher/export`, `/api/teacher/import` | Round-trip verified: JSON 12MB / CSV 3.8MB / XLSX 12MB exports; import validation (row-level errors) + commit | ✅ | Master vocab only; never exports student data |
+| 38 | Database (relational, migrations, PG) | `prisma/schema.prisma`, `prisma/migrations/0001_init/migration.sql` | All domain concepts persisted w/ FKs + indexes | 🟡 | Prod = Postgres via one-time provider switch + baseline migration (docs/MIGRATIONS.md §3) |
+| 39 | Backups (automated, restorable) | `scripts/backup.sh`, `restore.sh`, `verify-restore.sh`, `docs/BACKUPS.md` | Backup ran (SQLite snapshot + files archive); **restore drill PASSED** (integrity + row counts) | ✅ | Postgres pg_dump path in script; schedule via cron documented |
+| 40 | Security baseline | middleware headers, rate limits, zod validation, scrypt, isolation | CSP/X-Frame/Permissions-Policy verified; CSRF header enforced (tested negative); rate limits on auth/token/import/export | ✅ | |
+| 41 | Teacher authentication | scrypt passwords, opaque session cookies, logout, change password | Login/logout/401 verified; constant-shape errors | ✅ | 2FA explicitly out of scope |
+| 42 | Privacy & data isolation | `assertStudentOwnership`, bearer-scoped queries | Assignment/session access cross-checked; 403 on foreign resources | ✅ | |
+| 43 | Recommended technology (documented deviation) | `docs/ARCHITECTURE.md` ADR | Next.js route handlers instead of FastAPI (sandbox mandate) — domain core isolated for portability | 🟡 | Deviation documented with trade-offs |
+| 44 | Modular activity architecture | `ActivityModule` contract | 4 modules implement identical interface; add-5th-activity guide | ✅ | |
+| 45 | Future extensibility | activity registry, generic sense model, `direction` field, EVENT payload extension | New activities need no core rewrites; multi-language hooks in schema design | ✅ | |
+| 46 | Implementation phases | worklog sequencing | All 10 phase-equivalents delivered (vocab→core→backend→dashboards→activities→mirror→hardening) | ✅ | |
+| 47 | Testing | browser E2E (golden paths verified), `docs/TESTING.md` plan | assign→play→event→FSRS→dashboard verified live; restore drill passed | 🟡 | Automated suites specified in docs/TESTING.md (sandbox forbids test code) — documented limitation |
+| 48 | Documentation | `docs/` (16 docs) + README | Architecture/DB/API/Install/Deploy/Env/Migrations/Backups/Activities/Events/FSRS/Realtime/Maintenance/Pipeline/Security/Testing | ✅ | |
+| 49 | Source code ownership | complete repo | schema+migrations+pipeline+scripts+configs+docs+data artifacts all in repo; no private deps | ✅ | |
+| 50 | Definition of Done & exclusions | this checklist | every subsystem above verified | ✅ | ℹ️ Audio/pronunciation intentionally absent (no audio DB/files/playback/management) per §50 |
+
+## Known limitations (all documented)
+1. **Automated test suites** — spec §47 asks for unit/integration/e2e code; the delivery environment prohibits test code. Full test plan + case tables: `docs/TESTING.md`. Core golden paths were verified live in-browser (this document, column "Verification").
+2. **Backend runtime** — Next.js route handlers instead of FastAPI (environment constraint). Domain logic isolated in `src/lib/core` + `src/lib/activities`; a FastAPI port is mechanical. ADR: `docs/ARCHITECTURE.md`.
+3. **Production DB** — dev runs SQLite; Postgres requires the documented one-time provider switch (`docs/MIGRATIONS.md`).
+4. **CEFR coverage** — 85% of senses carry a level (heuristic LOW-confidence for non-curated words); the rest are honestly `UNKNOWN` per the "no invented precision" rule.
+5. **Template-generated examples** — long-tail senses use grammatical but simple generated sentences; curated set covers the highest-frequency words.

@@ -1,0 +1,51 @@
+# ============================================================================
+# deploy/Caddyfile — PRODUCTION gateway (English–Polish Learning Platform)
+# ----------------------------------------------------------------------------
+# Production variant of the repo-root Caddyfile. Differences vs the dev
+# gateway (see the comment block in docker-compose.yml):
+#
+#   dev  :81  →  XTransformPort=<any>  →  reverse_proxy localhost:<port>
+#   prod :443 →  XTransformPort=3003   →  reverse_proxy realtime:3003
+#                (anything else)       →  reverse_proxy app:3000
+#
+# Container DNS names replace localhost; the client-facing contract
+# (`io('/?XTransformPort=3003')`) is unchanged.
+#
+# HTTPS: with the site address set to a real DNS name (SITE_DOMAIN env), Caddy 2
+# obtains and renews certificates AUTOMATICALLY (ACME / Let's Encrypt or
+# ZeroSSL). For a local smoke test set SITE_DOMAIN=localhost — Caddy then serves
+# plain HTTP on :80 / TLS on :443 with an internal cert.
+# ============================================================================
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	# Live-teacher-mirror socket.io traffic (see mini-services/realtime-service).
+	# The sandbox convention `/?XTransformPort=3003` is kept as the routing key.
+	@transform_port_query {
+		query XTransformPort=*
+	}
+
+	handle @transform_port_query {
+		reverse_proxy realtime:3003 {
+			header_up Host {host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Everything else — Next.js app + API + student/teacher UI.
+	handle {
+		reverse_proxy app:3000 {
+			header_up Host {host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+		}
+
+		# HSTS: set by the app middleware in production too; enforcing it at the
+		# edge guarantees it even for responses served before Next starts.
+		header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+	}
+}

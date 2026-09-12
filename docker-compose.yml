@@ -1,0 +1,98 @@
+# ============================================================================
+# docker-compose.yml — production deployment (requirement 38/49)
+# ----------------------------------------------------------------------------
+# Topology:
+#
+#   browser ──HTTPS──▶ caddy:80/443 ──▶ app:3000            (Next.js + API)
+#                        │  (path /?XTransformPort=3003)
+#                        └────────────▶ realtime:3003      (socket.io, internal)
+#   app ──▶ postgres:5432 (named volume, healthcheck)
+#   realtime ──▶ app (backend-to-backend auth via /api/internal/realtime-auth)
+#
+# XTransformPort — dev gateway vs production Caddy:
+#   • In the SANDBOX the root Caddyfile listens on :81 and generically proxies
+#     ANY path `/?XTransformPort=<n>` to `localhost:<n>` — that is how the
+#     preview reaches the realtime service during development.
+#   • In PRODUCTION (deploy/Caddyfile) that handler is pinned: only
+#     XTransformPort=3003 is routed, and it targets the compose service name
+#     `realtime:3003` instead of localhost. Every other request goes to
+#     `app:3000`. Container DNS replaces localhost; nothing else changes for
+#     clients (`io('/?XTransformPort=3003')` works in both environments).
+#
+# Usage:  cp .env.example .env  →  edit  →  docker compose up -d --build
+# Migrations run automatically inside the app container (deploy/entrypoint.sh).
+# ============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-anglopol}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-anglopol}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-anglopol} -d ${POSTGRES_DB:-anglopol}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # No ports: Postgres is reachable only inside the compose network.
+
+  app:
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-anglopol}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-anglopol}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?set INTERNAL_API_SECRET in .env}
+      FSRS_REQUEST_RETENTION: ${FSRS_REQUEST_RETENTION:-0.9}
+      SEED_TEACHER_EMAIL: ${SEED_TEACHER_EMAIL:-}
+      SEED_TEACHER_PASSWORD: ${SEED_TEACHER_PASSWORD:-}
+      APP_URL: ${APP_URL:-https://${SITE_DOMAIN}}
+    ports:
+      - "${APP_PORT:-3000}:3000" # host:container — put Caddy in front; close this on a TLS host if you like
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # ENTRYPOINT (deploy/entrypoint.sh): wait for postgres (pg_isready loop)
+    # -> prisma migrate deploy -> exec bun server.js
+
+  realtime:
+    build:
+      context: .
+      target: realtime
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      REALTIME_PORT: 3003
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?set INTERNAL_API_SECRET in .env}
+      NEXT_APP_URL: http://app:3000 # backend-to-backend auth -> the app service
+    expose:
+      - "3003" # INTERNAL ONLY — Caddy is the single public entrypoint
+    depends_on:
+      - app
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # TLS certificates — persist across restarts
+      - caddy_config:/config
+    depends_on:
+      - app
+      - realtime
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

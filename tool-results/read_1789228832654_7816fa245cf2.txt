@@ -1,0 +1,576 @@
+    48→    48→// Defensive mirror parsing (the mirror is published by the student client)
+    49→    49→// ---------------------------------------------------------------------------
+    50→    50→
+    51→    51→function num(v: unknown, dflt = 0): number {
+    52→    52→  return typeof v === "number" && Number.isFinite(v) ? v : dflt;
+    53→    53→}
+    54→    54→function str(v: unknown, dflt = ""): string {
+    55→    55→  return typeof v === "string" ? v : dflt;
+    56→    56→}
+    57→    57→function bool(v: unknown, dflt = false): boolean {
+    58→    58→  return typeof v === "boolean" ? v : dflt;
+    59→    59→}
+    60→    60→function strArr(v: unknown): string[] {
+    61→    61→  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+    62→    62→}
+    63→    63→
+    64→    64→type MemoryCardLite = { cardId: string; side: string; text: string; state: string };
+    65→    65→
+    66→    66→type Projection =
+    67→    67→  | {
+    68→    68→      kind: "FLASHCARDS";
+    69→    69→      index: number; total: number; direction: string;
+    70→    70→      front: string; back: string | null; revealed: boolean;
+    71→    71→      lastRating: number | null; correct: number; incorrect: number; finished: boolean;
+    72→    72→    }
+    73→    73→  | {
+    74→    74→      kind: "MEMORY";
+    75→    75→      cards: { cardId: string; side: string; text: string; state: string }[];
+    76→    76→      pairCount: number; matchedPairs: number; score: number; mistakes: number; finished: boolean;
+    77→    77→    }
+    78→    78→  | {
+    79→    79→      kind: "QUIZ";
+    80→    80→      index: number; total: number; prompt: string; options: string[];
+    81→    81→      selectedIndex: number | null; correctIndex: number | null; answered: boolean;
+    82→    82→      lastCorrect: boolean | null; score: number; correct: number; incorrect: number; finished: boolean;
+    83→    83→    }
+    84→    84→  | {
+    85→    85→      kind: "FILL_BLANK";
+    86→    86→      index: number; total: number; sentence: string; response: string | null;
+    87→    87→      correctAnswer: string | null; answered: boolean; lastCorrect: boolean | null;
+    88→    88→      score: number; correct: number; incorrect: number; finished: boolean;
+    89→    89→    }
+    90→    90→  | { kind: "NONE" };
+    91→    91→
+    92→    92→function parseMirror(mirror: Record<string, unknown> | null): Projection {
+    93→    93→  if (!mirror) return { kind: "NONE" };
+    94→    94→  const activity = str(mirror.activity).toUpperCase();
+    95→    95→
+    96→    96→  if (activity === "FLASHCARDS") {
+    97→    97→    return {
+    98→    98→      kind: "FLASHCARDS",
+    99→    99→      index: num(mirror.index),
+   100→   100→      total: num(mirror.total),
+   101→   101→      direction: str(mirror.direction, "EN_PL"),
+   102→   102→      front: str(mirror.front, "—"),
+   103→   103→      back: typeof mirror.back === "string" ? mirror.back : null,
+   104→   104→      revealed: bool(mirror.revealed),
+   105→   105→      lastRating: typeof mirror.lastRating === "number" ? mirror.lastRating : null,
+   106→   106→      correct: num(mirror.correct),
+   107→   107→      incorrect: num(mirror.incorrect),
+   108→   108→      finished: bool(mirror.finished),
+   109→   109→    };
+   110→   110→  }
+   111→   111→
+   112→   112→  if (activity === "MEMORY") {
+   113→   113→    const rawCards = Array.isArray(mirror.cards) ? mirror.cards : [];
+   114→   114→    const seen = new Set<string>();
+   115→   115→    const cards: MemoryCardLite[] = [];
+   116→   116→    for (const c of rawCards) {
+   117→   117→      if (typeof c !== "object" || c === null) continue;
+   118→   118→      const card = c as Record<string, unknown>;
+   119→   119→      const id = str(card.cardId);
+   120→   120→      if (!id || seen.has(id)) continue;
+   121→   121→      seen.add(id);
+   122→   122→      cards.push({
+   123→   123→        cardId: id,
+   124→   124→        side: str(card.side, "EN"),
+   125→   125→        text: str(card.text, "?"),
+   126→   126→        state: str(card.state, "hidden"),
+   127→   127→      });
+   128→   128→    }
+   129→   129→    return {
+   130→   130→      kind: "MEMORY",
+   131→   131→      cards,
+   132→   132→      pairCount: num(mirror.pairCount),
+   133→   133→      matchedPairs: num(mirror.matchedPairs),
+   134→   134→      score: num(mirror.score),
+   135→   135→      mistakes: num(mirror.mistakes),
+   136→   136→      finished: bool(mirror.finished),
+   137→   137→    };
+   138→   138→  }
+   139→   139→
+   140→   140→  if (activity === "QUIZ") {
+   141→   141→    return {
+   142→   142→      kind: "QUIZ",
+   143→   143→      index: num(mirror.index),
+   144→   144→      total: num(mirror.total),
+   145→   145→      prompt: str(mirror.prompt, "—"),
+   146→   146→      options: strArr(mirror.options),
+   147→   147→      selectedIndex: typeof mirror.selectedIndex === "number" ? mirror.selectedIndex : null,
+   148→   148→      correctIndex: typeof mirror.correctIndex === "number" ? mirror.correctIndex : null,
+   149→   149→      answered: bool(mirror.answered),
+   150→   150→      lastCorrect: typeof mirror.lastCorrect === "boolean" ? mirror.lastCorrect : null,
+   151→   151→      score: num(mirror.score),
+   152→   152→      correct: num(mirror.correct),
+   153→   153→      incorrect: num(mirror.incorrect),
+   154→   154→      finished: bool(mirror.finished),
+   155→   155→    };
+   156→   156→  }
+   157→   157→
+   158→   158→  if (activity === "FILL_BLANK") {
+   159→   159→    return {
+   160→   160→      kind: "FILL_BLANK",
+   161→   161→      index: num(mirror.index),
+   162→   162→      total: num(mirror.total),
+   163→   163→      sentence: str(mirror.sentence, "—"),
+   164→   164→      response: typeof mirror.response === "string" ? mirror.response : null,
+   165→   165→      correctAnswer: typeof mirror.correctAnswer === "string" ? mirror.correctAnswer : null,
+   166→   166→      answered: bool(mirror.answered),
+   167→   167→      lastCorrect: typeof mirror.lastCorrect === "boolean" ? mirror.lastCorrect : null,
+   168→   168→      score: num(mirror.score),
+   169→   169→      correct: num(mirror.correct),
+   170→   170→      incorrect: num(mirror.incorrect),
+   171→   171→      finished: bool(mirror.finished),
+   172→   172→    };
+   173→   173→  }
+   174→   174→
+   175→   175→  return { kind: "NONE" };
+   176→   176→}
+   177→   177→
+   178→   178→// ---------------------------------------------------------------------------
+   179→   179→// Projection renderers
+   180→   180→// ---------------------------------------------------------------------------
+   181→   181→
+   182→   182→const MEMORY_CARD_STYLES: Record<string, string> = {
+   183→   183→  matched: "border-emerald-400 bg-emerald-100 text-emerald-900",
+   184→   184→  flipped: "border-amber-400 bg-amber-100 text-amber-900",
+   185→   185→  failed: "border-rose-400 bg-rose-100 text-rose-900",
+   186→   186→  hidden: "border-slate-200 bg-slate-100 text-slate-400",
+   187→   187→};
+   188→   188→
+   189→   189→function ScoreChips({ correct, incorrect, extra }: { correct: number; incorrect: number; extra?: string }) {
+   190→   190→  return (
+   191→   191→    <div className="flex items-center gap-2 text-xs font-medium tabular-nums">
+   192→   192→      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">✓ {correct}</span>
+   193→   193→      <span className="rounded-full bg-rose-50 px-2 py-0.5 text-rose-600">✗ {incorrect}</span>
+   194→   194→      {extra && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">{extra}</span>}
+   195→   195→    </div>
+   196→   196→  );
+   197→   197→}
+   198→   198→
+   199→   199→function FinishedBanner({ show }: { show: boolean }) {
+   200→   200→  if (!show) return null;
+   201→   201→  return (
+   202→   202→    <p className="mb-3 flex items-center justify-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800">
+   203→   203→      <CheckCircle2 className="size-4" aria-hidden /> Session finished — great job!
+   204→   204→    </p>
+   205→   205→  );
+   206→   206→}
+   207→   207→
+   208→   208→function ProgressRow({ index, total }: { index: number; total: number }) {
+   209→   209→  return (
+   210→   210→    <div className="mb-3">
+   211→   211→      <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
+   212→   212→        <span>Item {Math.min(index + 1, Math.max(total, 1))} of {total || "—"}</span>
+   213→   213→        <span className="tabular-nums">{total > 0 ? `${Math.round(((index + 1) / total) * 100)}%` : ""}</span>
+   214→   214→      </div>
+   215→   215→      <ProgressBar value={index + 1} max={Math.max(total, 1)} />
+   216→   216→    </div>
+   217→   217→  );
+   218→   218→}
+   219→   219→
+   220→   220→function FlashcardsProjection({ p }: { p: Extract<Projection, { kind: "FLASHCARDS" }> }) {
+   221→   221→  const ratingLabel = p.lastRating === 1 ? "Again" : p.lastRating === 2 ? "Hard" : p.lastRating === 3 ? "Good" : p.lastRating === 4 ? "Easy" : null;
+   222→   222→  return (
+   223→   223→    <div>
+   224→   224→      <FinishedBanner show={p.finished} />
+   225→   225→      <ProgressRow index={p.index} total={p.total} />
+   226→   226→      <div className="flex min-h-44 flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-6 text-center">
+   227→   227→        <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+   228→   228→          {p.direction === "PL_EN" ? "Polish → English" : "English → Polish"}
+   229→   229→        </span>
+   230→   230→        <span className="text-3xl font-semibold">{p.front}</span>
+   231→   231→        {p.revealed && p.back !== null && (
+   232→   232→          <>
+   233→   233→            <span className="h-px w-16 bg-slate-300" aria-hidden />
+   234→   234→            <span className="text-2xl font-medium text-emerald-700">{p.back}</span>
+   235→   235→          </>
+   236→   236→        )}
+   237→   237→        {!p.revealed && <span className="text-xs text-muted-foreground">answer not revealed yet</span>}
+   238→   238→      </div>
+   239→   239→      <div className="mt-3 flex items-center justify-between">
+   240→   240→        <ScoreChips correct={p.correct} incorrect={p.incorrect} />
+   241→   241→        {ratingLabel && (
+   242→   242→          <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600">
+   243→   243→            rated: {ratingLabel}
+   244→   244→          </span>
+   245→   245→        )}
+   246→   246→      </div>
+   247→   247→    </div>
+   248→   248→  );
+   249→   249→}
+   250→   250→
+   251→   251→function MemoryProjection({ p }: { p: Extract<Projection, { kind: "MEMORY" }> }) {
+   252→   252→  const cols = p.cards.length > 16 ? "grid-cols-6" : p.cards.length > 8 ? "grid-cols-4" : "grid-cols-3";
+   253→   253→  return (
+   254→   254→    <div>
+   255→   255→      <FinishedBanner show={p.finished} />
+   256→   256→      <div className="mb-3">
+   257→   257→        <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
+   258→   258→          <span>Pairs matched</span>
+   259→   259→          <span className="tabular-nums">{p.matchedPairs} / {p.pairCount || "—"}</span>
+   260→   260→        </div>
+   261→   261→        <ProgressBar value={p.matchedPairs} max={Math.max(p.pairCount, 1)} />
+   262→   262→      </div>
+   263→   263→      <div className={cn("grid gap-2", cols)} role="list" aria-label="Memory board">
+   264→   264→        {p.cards.map((c) => (
+   265→   265→          <div
+   266→   266→            key={c.cardId}
+   267→   267→            role="listitem"
+   268→   268→            className={cn(
+   269→   269→              "flex min-h-16 items-center justify-center rounded-lg border p-2 text-center text-xs font-medium transition-colors",
+   270→   270→              MEMORY_CARD_STYLES[c.state] ?? MEMORY_CARD_STYLES.hidden,
+   271→   271→            )}
+   272→   272→            title={`${c.side}: ${c.state}`}
+   273→   273→          >
+   274→   274→            {c.state === "hidden" ? <span className="text-lg">?</span> : <span className="line-clamp-3 break-words">{c.text}</span>}
+   275→   275→          </div>
+   276→   276→        ))}
+   277→   277→      </div>
+   278→   278→      <div className="mt-3">
+   279→   279→        <ScoreChips correct={p.matchedPairs} incorrect={p.mistakes} extra={p.score ? `score ${Math.round(p.score)}` : undefined} />
+   280→   280→      </div>
+   281→   281→    </div>
+   282→   282→  );
+   283→   283→}
+   284→   284→
+   285→   285→function QuizProjection({ p }: { p: Extract<Projection, { kind: "QUIZ" }> }) {
+   286→   286→  return (
+   287→   287→    <div>
+   288→   288→      <FinishedBanner show={p.finished} />
+   289→   289→      <ProgressRow index={p.index} total={p.total} />
+   290→   290→      <p className="mb-3 rounded-xl bg-slate-50 p-4 text-center text-lg font-semibold">{p.prompt}</p>
+   291→   291→      <ul className="space-y-2">
+   292→   292→        {p.options.map((opt, i) => {
+   293→   293→          const isCorrect = p.answered && p.correctIndex === i;
+   294→   294→          const isWrongPick = p.answered && p.selectedIndex === i && p.correctIndex !== i;
+   295→   295→          return (
+   296→   296→            <li
+   297→   297→              key={i}
+   298→   298→              className={cn(
+   299→   299→                "flex min-h-10 items-center gap-3 rounded-lg border px-3 py-2 text-sm transition-colors",
+   300→   300→                isCorrect && "border-emerald-400 bg-emerald-50 font-medium text-emerald-900",
+   301→   301→                isWrongPick && "border-rose-400 bg-rose-50 text-rose-900",
+   302→   302→                !isCorrect && !isWrongPick && "border-slate-200 bg-white",
+   303→   303→              )}
+   304→   304→            >
+   305→   305→              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold">
+   306→   306→                {String.fromCharCode(65 + i)}
+   307→   307→              </span>
+   308→   308→              <span className="min-w-0 flex-1">{opt}</span>
+   309→   309→              {isCorrect && <CheckCircle2 className="size-4 shrink-0 text-emerald-600" aria-label="correct answer" />}
+   310→   310→              {isWrongPick && <XCircle className="size-4 shrink-0 text-rose-500" aria-label="chosen answer" />}
+   311→   311→            </li>
+   312→   312→          );
+   313→   313→        })}
+   314→   314→      </ul>
+   315→   315→      <div className="mt-3 flex items-center justify-between">
+   316→   316→        <ScoreChips correct={p.correct} incorrect={p.incorrect} extra={p.answered && p.lastCorrect !== null ? (p.lastCorrect ? "last: correct" : "last: incorrect") : undefined} />
+   317→   317→      </div>
+   318→   318→      {!p.answered && <p className="mt-2 text-center text-xs text-muted-foreground">Answer highlights appear once the student responds.</p>}
+   319→   319→    </div>
+   320→   320→  );
+   321→   321→}
+   322→   322→
+   323→   323→function FillBlankProjection({ p }: { p: Extract<Projection, { kind: "FILL_BLANK" }> }) {
+   324→   324→  return (
+   325→   325→    <div>
+   326→   326→      <FinishedBanner show={p.finished} />
+   327→   327→      <ProgressRow index={p.index} total={p.total} />
+   328→   328→      <p className="rounded-xl bg-slate-50 p-4 text-center text-lg font-semibold leading-relaxed">{p.sentence}</p>
+   329→   329→      <div className="mt-3 rounded-lg border p-3 text-sm">
+   330→   330→        {p.answered ? (
+   331→   331→          <div className="space-y-1.5">
+   332→   332→            <p className={cn("font-medium", p.lastCorrect === true ? "text-emerald-700" : p.lastCorrect === false ? "text-rose-600" : "")}>
+   333→   333→              Student answered: <span className="font-mono">{p.response ?? "—"}</span>
+   334→   334→              {p.lastCorrect !== null && (
+   335→   335→                <span className={cn("ml-2 text-xs", p.lastCorrect ? "text-emerald-600" : "text-rose-500")}>
+   336→   336→                  {p.lastCorrect ? "✓ correct" : "✗ incorrect"}
+   337→   337→                </span>
+   338→   338→              )}
+   339→   339→            </p>
+   340→   340→            {p.correctAnswer !== null && (
+   341→   341→              <p className="text-muted-foreground">
+   342→   342→                Correct answer: <span className="font-mono text-foreground">{p.correctAnswer}</span>
+   343→   343→              </p>
+   344→   344→            )}
+   345→   345→          </div>
+   346→   346→        ) : (
+   347→   347→          <p className="text-center text-muted-foreground">Student is typing…</p>
+   348→   348→        )}
+   349→   349→      </div>
+   350→   350→      <div className="mt-3">
+   351→   351→        <ScoreChips correct={p.correct} incorrect={p.incorrect} />
+   352→   352→      </div>
+   353→   353→    </div>
+   354→   354→  );
+   355→   355→}
+   356→   356→
+   357→   357→// ---------------------------------------------------------------------------
+   358→   358→// Session panel (right side)
+   359→   359→// ---------------------------------------------------------------------------
+   360→   360→
+   361→   361→function TransportPill({ transport, pollError }: { transport: string; pollError: string | null }) {
+   362→   362→  const map: Record<string, { label: string; cls: string }> = {
+   363→   363→    socket: { label: "Live · realtime", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+   364→   364→    polling: { label: "Live · polling (3s)", cls: "bg-amber-50 text-amber-700 border-amber-200" },
+   365→   365→    connecting: { label: "Connecting…", cls: "bg-slate-100 text-slate-600 border-slate-200" },
+   366→   366→    offline: { label: "Offline", cls: "bg-rose-50 text-rose-700 border-rose-200" },
+   367→   367→  };
+   368→   368→  const cfg = map[transport] ?? map.connecting;
+   369→   369→  return (
+   370→   370→    <span title={pollError ?? undefined} className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium", cfg.cls)}>
+   371→   371→      <span className={cn("size-1.5 rounded-full", transport === "socket" ? "bg-emerald-500" : transport === "polling" ? "bg-amber-500" : "bg-slate-400")} />
+   372→   372→      {cfg.label}
+   373→   373→    </span>
+   374→   374→  );
+   375→   375→}
+   376→   376→
+   377→   377→function SessionMonitor({ id }: { id: string }) {
+   378→   378→  const [snap, setSnap] = useState<SnapshotResponse | null>(null);
+   379→   379→  const [error, setError] = useState<string | null>(null);
+   380→   380→  const [loading, setLoading] = useState(true);
+   381→   381→  const sock = useMonitorSocket(id);
+   382→   382→
+   383→   383→  useEffect(() => {
+   384→   384→    let alive = true;
+   385→   385→    setLoading(true);
+   386→   386→    setError(null);
+   387→   387→    setSnap(null);
+   388→   388→    const load = async () => {
+   389→   389→      try {
+   390→   390→        const s = await monitorApi.snapshot(id);
+   391→   391→        if (alive) {
+   392→   392→          setSnap(s);
+   393→   393→          setError(null);
+   394→   394→          setLoading(false);
+   395→   395→        }
+   396→   396→      } catch (err) {
+   397→   397→        if (alive) {
+   398→   398→          setError(err instanceof Error ? err.message : "Could not load session");
+   399→   399→          setLoading(false);
+   400→   400→        }
+   401→   401→      }
+   402→   402→    };
+   403→   403→    void load();
+   404→   404→    const timer = setInterval(() => void load(), 5000);
+   405→   405→    return () => {
+   406→   406→      alive = false;
+   407→   407→      clearInterval(timer);
+   408→   408→    };
+   409→   409→  }, [id]);
+   410→   410→
+   411→   411→  // reconcile: prefer the freshest mirror by version (socket vs REST snapshot)
+   412→   412→  const restVersion = snap?.session.mirrorVersion ?? 0;
+   413→   413→  const useSocketMirror = sock.mirrorVersion >= restVersion && (sock.mirror !== null || restVersion === 0);
+   414→   414→  const mirror = useSocketMirror ? sock.mirror : (snap?.session.mirror ?? null);
+   415→   415→  const projection = parseMirror(mirror);
+   416→   416→  const session = snap?.session ?? null;
+   417→   417→
+   418→   418→  if (loading && !snap) return <LoadingBlock label="Connecting to session…" />;
+   419→   419→  if (error && !snap) return <ErrorBlock message={error} />;
+   420→   420→
+   421→   421→  return (
+   422→   422→    <Card>
+   423→   423→      <CardHeader className="pb-3">
+   424→   424→        <div className="flex flex-wrap items-start justify-between gap-2">
+   425→   425→          <div>
+   426→   426→            <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+   427→   427→              {session?.student.name ?? "Student"}
+   428→   428→              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+   429→   429→                {session ? ACTIVITY_LABELS[session.type] ?? session.type : ""}
+   430→   430→              </span>
+   431→   431→              {session && <span className="text-xs font-normal text-muted-foreground">{session.title}</span>}
+   432→   432→            </CardTitle>
+   433→   433→            <CardDescription className="mt-1">
+   434→   434→              Started {formatRelative(session?.startedAt ?? null)} · {" "}
+   435→   435→              <span className="text-emerald-600">✓ {session?.correctCount ?? 0}</span>{" "}
+   436→   436→              <span className="text-rose-500">✗ {session?.incorrectCount ?? 0}</span>
+   437→   437→              {" "}· updated {sock.lastUpdateAt ? formatRelative(new Date(sock.lastUpdateAt).toISOString()) : "waiting"}
+   438→   438→            </CardDescription>
+   439→   439→          </div>
+   440→   440→          <div className="flex flex-col items-end gap-1.5">
+   441→   441→            <TransportPill transport={sock.transport} pollError={sock.pollError} />
+   442→   442→            <span className="text-[11px] text-muted-foreground">mirror v{Math.max(sock.mirrorVersion, restVersion)}</span>
+   443→   443→          </div>
+   444→   444→        </div>
+   445→   445→      </CardHeader>
+   446→   446→      <CardContent className="pt-0">
+   447→   447→        {projection.kind === "NONE" ? (
+   448→   448→          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed py-12">
+   449→   449→            <Eye className="size-6 text-slate-300" aria-hidden />
+   450→   450→            <p className="font-medium">Awaiting live state from student…</p>
+   451→   451→            <p className="max-w-sm text-center text-sm text-muted-foreground">
+   452→   452→              Session stats refresh automatically. The live projection appears as soon as the student publishes
+   453→   453→              their activity state.
+   454→   454→            </p>
+   455→   455→          </div>
+   456→   456→        ) : projection.kind === "FLASHCARDS" ? (
+   457→   457→          <FlashcardsProjection p={projection} />
+   458→   458→        ) : projection.kind === "MEMORY" ? (
+   459→   459→          <MemoryProjection p={projection} />
+   460→   460→        ) : projection.kind === "QUIZ" ? (
+   461→   461→          <QuizProjection p={projection} />
+   462→   462→        ) : (
+   463→   463→          <FillBlankProjection p={projection} />
+   464→   464→        )}
+   465→   465→
+   466→   466→        {/* recent events */}
+   467→   467→        <div className="mt-5 border-t pt-3">
+   468→   468→          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recent events</p>
+   469→   469→          {(snap?.recentEvents ?? []).length === 0 ? (
+   470→   470→            <p className="py-2 text-sm text-muted-foreground">No events yet in this session.</p>
+   471→   471→          ) : (
+   472→   472→            <ul className="max-h-40 space-y-0.5 overflow-y-auto">
+   473→   473→              {(snap?.recentEvents ?? []).map((e) => (
+   474→   474→                <li key={e.sequence} className="flex min-h-8 items-center gap-2 text-xs">
+   475→   475→                  {e.correct === true && <CheckCircle2 className="size-3.5 text-emerald-600" aria-hidden />}
+   476→   476→                  {e.correct === false && <XCircle className="size-3.5 text-rose-500" aria-hidden />}
+   477→   477→                  {e.correct === null && <span className="w-3.5" aria-hidden />}
+   478→   478→                  <span className="w-32 shrink-0 truncate text-muted-foreground">{e.type.toLowerCase().replaceAll("_", " ")}</span>
+   479→   479→                  <span className="min-w-0 flex-1 truncate font-medium">{e.lemma ?? "—"}</span>
+   480→   480→                  <span className="shrink-0 text-muted-foreground">{formatRelative(e.createdAt)}</span>
+   481→   481→                </li>
+   482→   482→              ))}
+   483→   483→            </ul>
+   484→   484→          )}
+   485→   485→        </div>
+   486→   486→      </CardContent>
+   487→   487→    </Card>
+   488→   488→  );
+   489→   489→}
+   490→   490→
+   491→   491→// ---------------------------------------------------------------------------
+   492→   492→// View
+   493→   493→// ---------------------------------------------------------------------------
+   494→   494→
+   495→   495→export default function MonitorView({ focusSessionId }: { focusSessionId: string | null }) {
+   496→   496→  const [sessions, setSessions] = useState<MonitorSessionRow[]>([]);
+   497→   497→  const [serverTime, setServerTime] = useState<string | null>(null);
+   498→   498→  const [listLoading, setListLoading] = useState(true);
+   499→   499→  const [listError, setListError] = useState<string | null>(null);
+   500→   500→  const [selectedId, setSelectedId] = useState<string | null>(focusSessionId);
+   501→   501→
+   502→   502→  const loadSessions = useCallback(async () => {
+   503→   503→    try {
+   504→   504→      const res = await monitorApi.sessions();
+   505→   505→      setSessions(res.sessions);
+   506→   506→      setServerTime(res.serverTime);
+   507→   507→      setListError(null);
+   508→   508→    } catch (err) {
+   509→   509→      setListError(err instanceof Error ? err.message : "Could not load sessions");
+   510→   510→    } finally {
+   511→   511→      setListLoading(false);
+   512→   512→    }
+   513→   513→  }, []);
+   514→   514→
+   515→   515→  useEffect(() => {
+   516→   516→    void loadSessions();
+   517→   517→    const t = setInterval(() => void loadSessions(), 5000);
+   518→   518→    return () => clearInterval(t);
+   519→   519→  }, [loadSessions]);
+   520→   520→
+   521→   521→  useEffect(() => {
+   522→   522→    if (focusSessionId) setSelectedId(focusSessionId);
+   523→   523→  }, [focusSessionId]);
+   524→   524→
+   525→   525→  // auto-focus the most recent session on first load (desktop monitor UX)
+   526→   526→  useEffect(() => {
+   527→   527→    if (!listLoading && selectedId === null && sessions.length > 0) {
+   528→   528→      setSelectedId(sessions[0].id);
+   529→   529→    }
+   530→   530→  }, [listLoading, selectedId, sessions]);
+   531→   531→
+   532→   532→  const select = (id: string) => {
+   533→   533→    setSelectedId(id);
+   534→   534→    navigate(`/teacher/monitor/${id}`);
+   535→   535→  };
+   536→   536→
+   537→   537→  return (
+   538→   538→    <div>
+   539→   539→      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+   540→   540→        <div>
+   541→   541→          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+   542→   542→            <RadioTower className="size-6 text-emerald-600" aria-hidden />
+   543→   543→            Live monitor
+   544→   544→          </h1>
+   545→   545→          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+   546→   546→            Watch structured activity state as students practice — no video, no audio, just learning in progress.
+   547→   547→          </p>
+   548→   548→        </div>
+   549→   549→        <Button variant="outline" className="h-10 gap-2" onClick={() => void loadSessions()} aria-label="Refresh sessions list">
+   550→   550→          <RefreshCw className={cn("size-4", listLoading && "animate-spin")} /> Refresh
+   551→   551→        </Button>
+   552→   552→      </div>
+   553→   553→
+   554→   554→      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+   555→   555→        {/* session list */}
+   556→   556→        <Card className="h-fit">
+   557→   557→          <CardHeader className="pb-2">
+   558→   558→            <CardTitle className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+   559→   559→              Active sessions
+   560→   560→            </CardTitle>
+   561→   561→            {serverTime && (
+   562→   562→              <CardDescription>server time {formatRelative(serverTime).replace(" ago", " ago (sync)")}</CardDescription>
+   563→   563→            )}
+   564→   564→          </CardHeader>
+   565→   565→          <CardContent className="pt-0">
+   566→   566→            {listLoading && sessions.length === 0 ? (
+   567→   567→              <LoadingBlock label="Loading…" />
+   568→   568→            ) : listError && sessions.length === 0 ? (
+   569→   569→              <ErrorBlock message={listError} onRetry={() => void loadSessions()} />
+   570→   570→            ) : sessions.length === 0 ? (
+   571→   571→              <EmptyState title="No active sessions" hint="Sessions appear when a student starts an activity." />
+   572→   572→            ) : (
+   573→   573→              <ul className="max-h-[480px] space-y-1 overflow-y-auto">
+   574→   574→                {sessions.map((s) => {
+   575→   575→                  const Icon = TYPE_ICONS[s.type] ?? Layers;
+   576→   576→                  const active = selectedId === s.id;
+   577→   577→                  return (
+   578→   578→                    <li key={s.id}>
+   579→   579→                      <button
+   580→   580→                        type="button"
+   581→   581→                        onClick={() => select(s.id)}
+   582→   582→                        aria-current={active ? "true" : undefined}
+   583→   583→                        className={cn(
+   584→   584→                          "flex w-full min-h-14 items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors",
+   585→   585→                          active ? "border-emerald-300 bg-emerald-50" : "border-transparent hover:bg-accent",
+   586→   586→                        )}
+   587→   587→                      >
+   588→   588→                        <span className="relative flex size-2 shrink-0" title="live">
+   589→   589→                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+   590→   590→                          <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+   591→   591→                        </span>
+   592→   592→                        <span className="min-w-0 flex-1">
+   593→   593→                          <span className="block truncate text-sm font-medium">{s.student.name}</span>
+   594→   594→                          <span className="block text-xs text-muted-foreground">
+   595→   595→                            {ACTIVITY_LABELS[s.type] ?? s.type} · {s.hasMirror ? `item ${s.currentIndex + 1}` : "starting…"} · {formatRelative(s.lastUpdate)}
+   596→   596→                          </span>
+   597→   597→                        </span>
+   598→   598→                        <Icon className={cn("size-4 shrink-0", active ? "text-emerald-600" : "text-slate-400")} aria-hidden />
+   599→   599→                      </button>
+   600→   600→                    </li>
+   601→   601→                  );
+   602→   602→                })}
+   603→   603→              </ul>
+   604→   604→            )}
+   605→   605→          </CardContent>
+   606→   606→        </Card>
+   607→   607→
+   608→   608→        {/* live projection */}
+   609→   609→        <div>
+   610→   610→          {selectedId ? (
+   611→   611→            <SessionMonitor id={selectedId} />
+   612→   612→          ) : (
+   613→   613→            <EmptyState
+   614→   614→              title="Select a session"
+   615→   615→              hint="Pick a live session on the left to watch its structured state update in real time."
+   616→   616→            />
+   617→   617→          )}
+   618→   618→        </div>
+   619→   619→      </div>
+   620→   620→    </div>
+   621→   621→  );
+   622→   622→}
+   623→   623→

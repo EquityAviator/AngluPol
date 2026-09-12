@@ -1,0 +1,153 @@
+"use client";
+import { cn } from "@/lib/utils";
+import { CEFR_COLORS, STATUS_COLORS, STATUS_LABELS } from "@/lib/client-types";
+import { Loader2 } from "lucide-react";
+
+export function Spinner({ className }: { className?: string }) {
+  return <Loader2 className={cn("h-5 w-5 animate-spin text-muted-foreground", className)} />;
+}
+
+export function LoadingBlock({ label = "Loading…" }: { label?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground" role="status" aria-live="polite">
+      <Spinner /> {label}
+    </div>
+  );
+}
+
+export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+      <p className="text-sm text-destructive max-w-md">{message}</p>
+      {onRetry && (
+        <button onClick={onRetry} className="text-sm underline underline-offset-4 hover:text-foreground">
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function EmptyState({ title, hint, action }: { title: string; hint?: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed py-12 px-6 text-center">
+      <p className="font-medium">{title}</p>
+      {hint && <p className="text-sm text-muted-foreground max-w-md">{hint}</p>}
+      {action}
+    </div>
+  );
+}
+
+export function StatCard({
+  label,
+  value,
+  hint,
+  accent,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+  accent?: string;
+}) {
+  return (
+    <div className="rounded-xl border bg-card p-4 shadow-sm">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className={cn("mt-1 text-2xl font-semibold tabular-nums", accent)}>{value}</p>
+      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+export function CefrBadge({ cefr, className }: { cefr: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold",
+        CEFR_COLORS[cefr] ?? CEFR_COLORS.UNKNOWN,
+        className,
+      )}
+      title={`CEFR level ${cefr}`}
+    >
+      {cefr}
+    </span>
+  );
+}
+
+export function StatusBadge({ status, className }: { status: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium",
+        STATUS_COLORS[status] ?? "bg-slate-100 text-slate-700 border-slate-200",
+        className,
+      )}
+    >
+      {STATUS_LABELS[status] ?? status}
+    </span>
+  );
+}
+
+export function ProgressBar({ value, max = 100, className }: { value: number; max?: number; className?: string }) {
+  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
+  return (
+    <div className={cn("h-2 w-full overflow-hidden rounded-full bg-slate-100", className)} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+/** Minimal horizontal bar chart (no chart library dependency). */
+export function BarList({
+  items,
+  formatValue,
+  colorClass = "bg-emerald-500",
+}: {
+  items: { label: string; value: number; sub?: string }[];
+  formatValue?: (v: number) => string;
+  colorClass?: string;
+}) {
+  const max = Math.max(1, ...items.map((i) => i.value));
+  if (!items.length) return <p className="py-4 text-center text-sm text-muted-foreground">No data</p>;
+  return (
+    <div className="space-y-2">
+      {items.map((it) => (
+        <div key={it.label} className="flex items-center gap-3 text-sm">
+          <span className="w-32 shrink-0 truncate text-muted-foreground" title={it.label}>{it.label}</span>
+          <div className="h-4 flex-1 overflow-hidden rounded bg-slate-100">
+            <div
+              className={cn("h-full rounded transition-all", colorClass)}
+              style={{ width: `${Math.max(2, Math.round((it.value / max) * 100))}%` }}
+            />
+          </div>
+          <span className="w-14 shrink-0 text-right tabular-nums font-medium">
+            {formatValue ? formatValue(it.value) : it.value}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function formatRelative(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const diff = Date.now() - new Date(iso).getTime();
+  const abs = Math.abs(diff);
+  const mins = Math.round(abs / 60000);
+  const hours = Math.round(abs / 3600000);
+  const days = Math.round(abs / 86400000);
+  let text: string;
+  if (mins < 1) text = "just now";
+  else if (mins < 60) text = `${mins}m`;
+  else if (hours < 24) text = `${hours}h`;
+  else if (days < 30) text = `${days}d`;
+  else text = `${Math.round(days / 30)}mo`;
+  if (text === "just now") return text;
+  return diff >= 0 ? `${text} ago` : `in ${text}`;
+}
+
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("en-GB", {
+    day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
+  });
+}

@@ -1,0 +1,16 @@
+{
+  "teacher": {
+    "email": "teacher@anglopol.local",
+    "password": "AngluPol2024!"
+  },
+  "links": [
+    {
+      "name": "Alice Kowalska",
+      "url": "http://localhost:3000/#/s/Q4eE_vMCvcHpXn2TdY0eW-NC-L-qaDxetqt1El6KBJA"
+    },
+    {
+      "name": "Bartek Nowak",
+      "url": "http://localhost:3000/#/s/UaNLUW-UWaVMS2Wa5hXJo-ZbPElKUBbl6bRQ-GpVtBY"
+    }
+  ]
+}

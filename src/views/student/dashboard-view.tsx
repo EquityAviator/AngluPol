@@ -1,0 +1,546 @@
+"use client";
+// ============================================================================
+// DashboardView — learner-centric home (spec req 30): due review, assignments,
+// quick-practice setup dialog, progress + encouragement. Fully responsive,
+// touch targets ≥44px. UI in English; Polish stays visible in word content.
+// ============================================================================
+
+import { useState } from "react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Slider } from "@/components/ui/slider";
+import { EmptyState, formatRelative, ProgressBar, StatusBadge } from "@/components/shared/ui-bits";
+import { ACTIVITY_LABELS, type ActivityTypeValue, type StudentDashboard } from "@/lib/client-types";
+import {
+  AlarmClock,
+  BookOpenCheck,
+  CheckCheck,
+  ClipboardList,
+  Layers,
+  Lightbulb,
+  PenLine,
+  Puzzle,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+export type PracticeScope = "DUE" | "ASSIGNED" | "LEARNING" | "ALL_MINE" | "FILTERS";
+
+export interface PracticeConfig {
+  activityType: ActivityTypeValue;
+  scope: PracticeScope;
+  cefr?: string[];
+  itemCount?: number;
+  pairCount?: number;
+}
+
+interface DashboardViewProps {
+  data: StudentDashboard;
+  starting: boolean;
+  onStartAssignment: (assignmentId: string) => void;
+  onStartReview: () => void;
+  onStartPractice: (cfg: PracticeConfig) => void;
+  onOpenWords: () => void;
+}
+
+// ---------------------------------------------------------------------------
+// Activity cards
+// ---------------------------------------------------------------------------
+
+const PRACTICE_ACTIVITIES: {
+  type: ActivityTypeValue;
+  tagline: string;
+  icon: React.ComponentType<{ className?: string }>;
+  ring: string;
+  chip: string;
+}[] = [
+  {
+    type: "FLASHCARDS",
+    tagline: "Flip cards and rate how well you knew each word.",
+    icon: Layers,
+    ring: "bg-emerald-100 text-emerald-700",
+    chip: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  },
+  {
+    type: "MEMORY",
+    tagline: "Match English words with their Polish meanings.",
+    icon: Puzzle,
+    ring: "bg-amber-100 text-amber-700",
+    chip: "border-amber-200 bg-amber-50 text-amber-800",
+  },
+  {
+    type: "QUIZ",
+    tagline: "Pick the right meaning out of four options.",
+    icon: BookOpenCheck,
+    ring: "bg-violet-100 text-violet-700",
+    chip: "border-violet-200 bg-violet-50 text-violet-800",
+  },
+  {
+    type: "FILL_BLANK",
+    tagline: "Type the missing word in a real sentence.",
+    icon: PenLine,
+    ring: "bg-rose-100 text-rose-700",
+    chip: "border-rose-200 bg-rose-50 text-rose-800",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Practice setup dialog (scope + size)
+// ---------------------------------------------------------------------------
+
+const SCOPE_OPTIONS: { key: PracticeScope; label: string; hint: string }[] = [
+  { key: "DUE", label: "Due now", hint: "Words scheduled for review today" },
+  { key: "ASSIGNED", label: "Assigned & new", hint: "Words your teacher gave you" },
+  { key: "LEARNING", label: "Learning", hint: "Words you are still learning" },
+  { key: "ALL_MINE", label: "All my words", hint: "Everything in your collection" },
+  { key: "FILTERS", label: "By level (CEFR)", hint: "Pick one or more levels" },
+];
+
+const CEFR_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
+const ITEM_SIZE = { min: 6, max: 20, default: 10 };
+const PAIR_SIZE = { min: 4, max: 10, default: 6 };
+
+function PracticeSetupDialog({
+  activityType,
+  open,
+  onOpenChange,
+  onConfirm,
+  starting,
+}: {
+  activityType: ActivityTypeValue;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: (cfg: PracticeConfig) => void;
+  starting: boolean;
+}) {
+  const isMemory = activityType === "MEMORY";
+  const [scope, setScope] = useState<PracticeScope>("DUE");
+  const [cefr, setCefr] = useState<string[]>([]);
+  const [size, setSize] = useState<number>(isMemory ? PAIR_SIZE.default : ITEM_SIZE.default);
+
+  function toggleCefr(level: string) {
+    setCefr((prev) => (prev.includes(level) ? prev.filter((c) => c !== level) : [...prev, level]));
+  }
+
+  function confirm() {
+    onConfirm({
+      activityType,
+      scope,
+      ...(scope === "FILTERS" ? { cefr } : {}),
+      ...(isMemory ? { pairCount: size } : { itemCount: size }),
+    });
+    onOpenChange(false);
+  }
+
+  const filtersInvalid = scope === "FILTERS" && cefr.length === 0;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Practice {ACTIVITY_LABELS[activityType]}</DialogTitle>
+          <DialogDescription>Choose which words to practice and how many.</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-5">
+          <div>
+            <p className="mb-2 text-sm font-medium">Which words?</p>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Word scope">
+              {SCOPE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={scope === opt.key}
+                  title={opt.hint}
+                  onClick={() => setScope(opt.key)}
+                  className={cn(
+                    "min-h-[44px] rounded-full border px-4 text-sm font-medium transition-colors",
+                    scope === opt.key
+                      ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {scope === "FILTERS" && (
+            <div>
+              <p className="mb-2 text-sm font-medium">CEFR level</p>
+              <div className="flex flex-wrap gap-2" aria-label="CEFR levels">
+                {CEFR_LEVELS.map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    aria-pressed={cefr.includes(level)}
+                    onClick={() => toggleCefr(level)}
+                    className={cn(
+                      "min-h-[44px] min-w-[52px] rounded-lg border px-3 text-sm font-semibold transition-colors",
+                      cefr.includes(level)
+                        ? "border-emerald-600 bg-emerald-100 text-emerald-900"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                    )}
+                  >
+                    {level}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-sm font-medium">{isMemory ? "Pairs of cards" : "How many items?"}</p>
+              <span
+                className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-sm font-bold tabular-nums text-emerald-800"
+                aria-live="polite"
+              >
+                {size}
+              </span>
+            </div>
+            <Slider
+              value={[size]}
+              onValueChange={(v) => {
+                const n = v[0];
+                if (typeof n === "number") setSize(n);
+              }}
+              min={isMemory ? PAIR_SIZE.min : ITEM_SIZE.min}
+              max={isMemory ? PAIR_SIZE.max : ITEM_SIZE.max}
+              step={1}
+              aria-label={isMemory ? "Number of card pairs" : "Number of items"}
+              aria-valuetext={`${size} ${isMemory ? "pairs" : "items"}`}
+              className="py-2"
+            />
+            <div className="mt-1 flex justify-between text-[11px] tabular-nums text-muted-foreground">
+              <span>{isMemory ? PAIR_SIZE.min : ITEM_SIZE.min}</span>
+              <span>{isMemory ? PAIR_SIZE.max : ITEM_SIZE.max}</span>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button className="min-h-11 bg-emerald-600 hover:bg-emerald-700" disabled={filtersInvalid || starting} onClick={confirm}>
+            Start practice
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// View
+// ---------------------------------------------------------------------------
+
+export default function DashboardView({
+  data,
+  starting,
+  onStartAssignment,
+  onStartReview,
+  onStartPractice,
+  onOpenWords,
+}: DashboardViewProps) {
+  const [dialogType, setDialogType] = useState<ActivityTypeValue | null>(null);
+  const firstName = data.student.name.split(" ")[0] || data.student.name;
+  const openAssignments = data.assignments.filter((a) => a.status !== "COMPLETED" && a.status !== "CANCELLED");
+  const masteredTotal = data.progress.mastered;
+
+  const dueSoon = data.assignments.some(
+    (a) => a.dueAt && new Date(a.dueAt).getTime() - Date.now() < 24 * 3600 * 1000 && a.status !== "COMPLETED",
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* greeting */}
+      <section aria-labelledby="greeting">
+        <h1 id="greeting" className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          Hi, {firstName}! <span aria-hidden="true">👋</span>
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">
+          Ready to grow your English? Little and often beats marathons.
+        </p>
+      </section>
+
+      {/* due for review — prominent */}
+      {data.dueCount > 0 ? (
+        <section aria-labelledby="due-review">
+          <Card className="overflow-hidden border-emerald-700/20 bg-gradient-to-br from-emerald-600 to-emerald-700 text-white shadow-lg">
+            <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+              <div className="flex items-center gap-4">
+                <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-white/15 backdrop-blur-sm">
+                  <span className="text-3xl font-bold leading-none tabular-nums">{data.dueCount}</span>
+                  <span className="text-[10px] font-medium uppercase tracking-wide text-emerald-100">due</span>
+                </div>
+                <div>
+                  <h2 id="due-review" className="text-lg font-semibold">Due for review</h2>
+                  <p className="text-sm text-emerald-100">
+                    {data.nextDueAt
+                      ? `Next word was due ${formatRelative(data.nextDueAt)}`
+                      : "Your memory fades fast — bring them back!"}
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="lg"
+                className="min-h-[48px] bg-white font-semibold text-emerald-800 shadow-sm hover:bg-emerald-50"
+                onClick={onStartReview}
+                disabled={starting}
+              >
+                <AlarmClock className="h-5 w-5" />
+                Start review session
+              </Button>
+            </CardContent>
+          </Card>
+        </section>
+      ) : (
+        <section aria-label="Review status">
+          <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+            <CheckCheck className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
+            <p>
+              <span className="font-semibold">All caught up!</span> Nothing is due for review right now — great job.
+            </p>
+          </div>
+        </section>
+      )}
+
+      {/* my assignments */}
+      <section aria-labelledby="assignments">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle id="assignments" className="flex items-center gap-2 text-base">
+              <ClipboardList className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+              My assignments
+              {dueSoon && openAssignments.length > 0 && (
+                <span className="ml-auto rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                  due soon
+                </span>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {data.assignments.length === 0 ? (
+              <EmptyState
+                title="No assignments right now"
+                hint="When your teacher sends you an activity, it will appear here."
+              />
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {data.assignments.map((a) => {
+                  const dueMs = a.dueAt ? new Date(a.dueAt).getTime() - Date.now() : null;
+                  const urgent = dueMs !== null && dueMs < 24 * 3600 * 1000;
+                  const done = a.status === "COMPLETED";
+                  return (
+                    <li key={a.id} className="flex flex-wrap items-center gap-2 py-3 sm:flex-nowrap sm:gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium text-slate-900">{a.title}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                            {ACTIVITY_LABELS[a.type]}
+                          </span>
+                          {a.dueAt && (
+                            <span
+                              className={cn(
+                                "text-xs",
+                                done
+                                  ? "text-muted-foreground"
+                                  : urgent
+                                    ? "font-semibold text-rose-600"
+                                    : "text-muted-foreground",
+                              )}
+                            >
+                              {done ? "was due" : "due"} {formatRelative(a.dueAt)}
+                            </span>
+                          )}
+                          {done && (
+                            <span className="text-xs font-medium text-emerald-700">
+                              {a.status.toLowerCase()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {done ? (
+                        <span className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-emerald-50 px-3 text-sm font-medium text-emerald-700">
+                          <CheckCheck className="h-4 w-4" aria-hidden="true" /> Done
+                        </span>
+                      ) : (
+                        <Button
+                          className="min-h-[44px] bg-emerald-600 hover:bg-emerald-700"
+                          onClick={() => onStartAssignment(a.id)}
+                          disabled={starting}
+                          aria-label={`Start assignment ${a.title}`}
+                        >
+                          Start
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* quick practice */}
+      <section aria-labelledby="quick-practice">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 id="quick-practice" className="text-lg font-bold tracking-tight text-slate-900">
+            Quick practice
+          </h2>
+          <button
+            type="button"
+            onClick={onOpenWords}
+            className="text-sm font-medium text-emerald-700 underline-offset-4 hover:underline"
+          >
+            See my words →
+          </button>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {PRACTICE_ACTIVITIES.map((act) => (
+            <button
+              key={act.type}
+              type="button"
+              onClick={() => setDialogType(act.type)}
+              disabled={starting}
+              className="group flex min-h-[44px] items-start gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none disabled:opacity-60"
+              aria-label={`Practice setup for ${ACTIVITY_LABELS[act.type]}`}
+            >
+              <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", act.ring)}>
+                <act.icon className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="flex items-center gap-2">
+                  <span className="font-semibold text-slate-900">{ACTIVITY_LABELS[act.type]}</span>
+                  <span className={cn("rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide", act.chip)}>
+                    practice
+                  </span>
+                </span>
+                <span className="mt-0.5 block text-sm text-muted-foreground">{act.tagline}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* progress */}
+      <section aria-labelledby="progress">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle id="progress" className="flex items-center gap-2 text-base">
+              <Trophy className="h-5 w-5 text-amber-500" aria-hidden="true" />
+              Your progress
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1.5 text-sm font-medium text-teal-800">
+                {data.progress.learning} learning
+              </span>
+              <span className="rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-800">
+                {data.progress.reviewing} reviewing
+              </span>
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-800">
+                {data.progress.mastered} mastered
+              </span>
+              <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-600">
+                {data.progress.totalActive} words total
+              </span>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Mastered so far</span>
+                <span className="font-semibold tabular-nums text-emerald-700">{data.progress.masteredPct}%</span>
+              </div>
+              <ProgressBar value={data.progress.masteredPct} className="h-2.5" />
+            </div>
+
+            {data.recentSessions.length > 0 && (
+              <div>
+                <p className="mb-2 text-sm font-medium">Recent sessions</p>
+                <ul className="space-y-1.5">
+                  {data.recentSessions.slice(0, 5).map((s) => (
+                    <li
+                      key={s.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2 text-sm"
+                    >
+                      <span className="font-medium text-slate-700">{ACTIVITY_LABELS[s.type]}</span>
+                      <span className="text-xs text-muted-foreground">{formatRelative(s.startedAt)}</span>
+                      {s.score !== null ? (
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-xs font-bold tabular-nums",
+                            s.score >= 80
+                              ? "bg-emerald-100 text-emerald-800"
+                              : s.score >= 50
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-rose-100 text-rose-700",
+                          )}
+                        >
+                          {Math.round(s.score)}%
+                        </span>
+                      ) : (
+                        <StatusBadge status={s.status} />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* encouragement */}
+            <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+              <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />
+              <p className="text-sm text-amber-900">
+                {data.dueCount === 0
+                  ? "Perfect timing — you reviewed everything due. Come back tomorrow for a stronger memory!"
+                  : masteredTotal > 0
+                    ? `You've already mastered ${masteredTotal} ${masteredTotal === 1 ? "word" : "words"}. Keep the streak alive!`
+                    : "Every card you flip makes the next one easier. Start with a short session!"}
+              </p>
+            </div>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+              Tip: short daily sessions (10–15 items) beat one long weekly cram.
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* practice setup dialog */}
+      {dialogType && (
+        <PracticeSetupDialog
+          activityType={dialogType}
+          open
+          onOpenChange={(open) => {
+            if (!open) setDialogType(null);
+          }}
+          onConfirm={(cfg) => {
+            setDialogType(null);
+            onStartPractice(cfg);
+          }}
+          starting={starting}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,398 @@
+// ============================================================================
+// English–Polish Personalized English Learning Platform — Prisma schema
+// ----------------------------------------------------------------------------
+// Design rules (see docs/DATABASE.md):
+//  - Master lexical data (Word/Sense/...) is separate from student learning data
+//    (StudentSenseState/ReviewLog) and activity/session data (Activity/Assignment/
+//    ActivitySession/LearningEvent) and teacher account data (Teacher/TeacherSession).
+//  - The learning unit is a SENSE, not an English spelling. One Word has many Senses.
+//  - SQLite for development; schema is PostgreSQL-portable (no SQLite-only types,
+//    enums stored as Strings, JSON payloads stored as String columns).
+//  - All foreign keys indexed; token lookups unique-indexed.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Teacher accounts & sessions
+// ---------------------------------------------------------------------------
+
+model Teacher {
+  id           String           @id @default(cuid())
+  email        String           @unique
+  name         String
+  passwordHash String // scrypt hash (see src/lib/auth/password.ts), never plaintext
+  role         String           @default("TEACHER") // TEACHER | ADMIN (future)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  sessions     TeacherSession[]
+  activities   Activity[]
+  sets         VocabularySet[]
+}
+
+model TeacherSession {
+  id        String    @id @default(cuid())
+  teacherId String
+  teacher   Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique // sha256 of the opaque session token
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+  ip        String?
+  @@index([teacherId])
+}
+
+// ---------------------------------------------------------------------------
+// Master vocabulary (canonical lexical data)
+// ---------------------------------------------------------------------------
+
+model Word {
+  id        String   @id @default(cuid())
+  lemma     String   @unique // normalized lowercase form
+  display   String // canonical display form
+  createdAt DateTime @default(now())
+  senses    Sense[]
+  @@index([lemma])
+}
+
+model Sense {
+  id           String   @id @default(cuid())
+  wordId       String
+  word         Word     @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  senseKey     String   @unique // stable pipeline identifier, e.g. "bank_n_01"
+  senseIndex   Int // ordinal within the word
+  pos          String // noun | verb | adjective | adverb | phrase | other
+  definition   String // English definition (learner-safe)
+  definitionPl String? // optional Polish gloss of the definition
+  cefr         String   @default("UNKNOWN") // A1|A2|B1|B2|C1|C2|UNKNOWN
+  cefrSource   String? // provenance: "cefr-j@2020", "heuristic:frequency-band", "oxford3000"
+  cefrConfidence String @default("LOW") // HIGH | MEDIUM | LOW
+  freqRank     Int? // corpus frequency rank (1 = most frequent)
+  freqBand     String? // top1000 | top2000 | top5000 | top10000 | rarer
+  isArchaic    Boolean  @default(false)
+  isTechnical  Boolean  @default(false)
+  isProperNoun Boolean  @default(false)
+  qcStatus     String   @default("PASSED") // PASSED | FLAGGED | PENDING
+  qcNotes      String?
+  active       Boolean  @default(true)
+  source       String? // provenance of the sense itself
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  translations  SenseTranslation[]
+  examples      ExampleSentence[]
+  categories    SenseCategory[]
+  relationsFrom SemanticRelation[] @relation("fromSense")
+  relationsTo   SemanticRelation[] @relation("toSense")
+  learningStates StudentSenseState[]
+  setItems       VocabularySetItem[]
+  events         LearningEvent[]
+
+  @@index([wordId])
+  @@index([cefr])
+  @@index([pos])
+  @@index([qcStatus])
+}
+
+model SenseTranslation {
+  id      String  @id @default(cuid())
+  senseId String
+  sense   Sense   @relation(fields: [senseId], references: [id], onDelete: Cascade)
+  polish  String
+  primary Boolean @default(false)
+  register String? // neutral | formal | informal | dialect
+  source  String? // provenance, e.g. "freedict-eng-pol@0.2.1"
+  @@index([senseId])
+  @@index([polish])
+}
+
+model ExampleSentence {
+  id      String  @id @default(cuid())
+  senseId String
+  sense   Sense   @relation(fields: [senseId], references: [id], onDelete: Cascade)
+  text    String // full natural English sentence
+  blanked String? // pre-computed fill-in-the-blank rendering (target replaced by "____")
+  origin  String // CURATED | GENERATED | SOURCE
+  source  String? // provenance / generator version
+  @@index([senseId])
+}
+
+model Category {
+  id      String  @id @default(cuid())
+  slug    String  @unique
+  nameEn  String
+  namePl  String
+  level   Int // 1 = Domain, 2 = Subcategory, 3 = Category (leaf)
+  parentId String?
+  parent  Category?  @relation("tree", fields: [parentId], references: [id], onDelete: Cascade)
+  children Category[] @relation("tree")
+  senses  SenseCategory[]
+  @@index([parentId])
+}
+
+model SenseCategory {
+  senseId    String
+  sense      Sense    @relation(fields: [senseId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  isPrimary  Boolean  @default(false)
+  @@id([senseId, categoryId])
+  @@index([categoryId])
+}
+
+model SemanticRelation {
+  id          String @id @default(cuid())
+  fromSenseId String
+  fromSense   Sense  @relation("fromSense", fields: [fromSenseId], references: [id], onDelete: Cascade)
+  toSenseId   String
+  toSense     Sense  @relation("toSense", fields: [toSenseId], references: [id], onDelete: Cascade)
+  type        String // SYNONYM | ANTONYM | HYPERNYM | DERIVATIVE | COLLOCATE
+  @@index([fromSenseId])
+  @@index([toSenseId])
+}
+
+// ---------------------------------------------------------------------------
+// Students (accountless; private URL token is the credential)
+// ---------------------------------------------------------------------------
+
+model Student {
+  id             String    @id @default(cuid())
+  name           String // teacher-visible label; NEVER placed in URLs
+  notes          String?
+  level          String? // approximate CEFR level of the student
+  active         Boolean   @default(true)
+  tokenHash      String    @unique // sha256(studentToken); raw token shown once
+  tokenHint      String // last 4 chars for teacher-side identification
+  tokenCreatedAt DateTime  @default(now())
+  tokenRevokedAt DateTime?
+  deactivatedAt  DateTime?
+  lastAccessAt   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  learningStates StudentSenseState[]
+  assignments    Assignment[]
+  sessions       ActivitySession[]
+  events         LearningEvent[]
+  activityTokens ActivityToken[]
+  sessionTokens  StudentSessionToken[]
+}
+
+// Secondary student session tokens (e.g. minted from activity links).
+// Scoped to the same student, separately revocable, optionally expiring.
+model StudentSessionToken {
+  id        String    @id @default(cuid())
+  studentId String
+  student   Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  label     String    @default("session")
+  expiresAt DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  @@index([studentId])
+}
+
+// Activity links with their own access-token lifecycle (permanent / expiring / single-use)
+model ActivityToken {
+  id           String    @id @default(cuid())
+  studentId    String
+  student      Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  assignmentId String?   @unique
+  assignment   Assignment? @relation(fields: [assignmentId], references: [id])
+  tokenHash    String    @unique
+  tokenHint    String
+  linkType     String // PERMANENT | EXPIRING | SINGLE_USE
+  expiresAt    DateTime?
+  usedAt       DateTime?
+  usedCount    Int       @default(0)
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  @@index([studentId])
+}
+
+// ---------------------------------------------------------------------------
+// Custom vocabulary sets (teacher-owned, reusable)
+// ---------------------------------------------------------------------------
+
+model VocabularySet {
+  id          String    @id @default(cuid())
+  teacherId   String
+  teacher     Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  items       VocabularySetItem[]
+  @@index([teacherId])
+}
+
+model VocabularySetItem {
+  setId   String
+  set     VocabularySet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  senseId String
+  sense   Sense         @relation(fields: [senseId], references: [id], onDelete: Cascade)
+  addedAt DateTime      @default(now())
+  @@id([setId, senseId])
+  @@index([senseId])
+}
+
+// ---------------------------------------------------------------------------
+// Activities, assignments, sessions
+// ---------------------------------------------------------------------------
+
+model Activity {
+  id        String   @id @default(cuid())
+  teacherId String
+  teacher   Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  type      String // FLASHCARDS | MEMORY | QUIZ | FILL_BLANK
+  title     String
+  config    String // JSON ActivityConfig (direction, optionsCount, pairCount, ...)
+  senseIds  String // JSON array — snapshot of selected sense IDs (stable semantics)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  assignments Assignment[]
+  sessions    ActivitySession[]
+  @@index([teacherId])
+  @@index([type])
+}
+
+model Assignment {
+  id          String    @id @default(cuid())
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  activityId  String
+  activity    Activity  @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  status      String    @default("ASSIGNED") // ASSIGNED | IN_PROGRESS | COMPLETED | EXPIRED | CANCELLED
+  dueAt       DateTime?
+  instructions String?
+  createdAt   DateTime  @default(now())
+  startedAt   DateTime?
+  completedAt DateTime?
+  score       Float?
+  sessions    ActivitySession[]
+  tokens      ActivityToken[]
+  @@index([studentId])
+  @@index([status])
+}
+
+model ActivitySession {
+  id            String    @id @default(cuid())
+  studentId     String
+  student       Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  activityId    String?
+  activity      Activity? @relation(fields: [activityId], references: [id])
+  assignmentId  String?
+  assignment    Assignment? @relation(fields: [assignmentId], references: [id])
+  type          String // FLASHCARDS | MEMORY | QUIZ | FILL_BLANK
+  status        String    @default("ACTIVE") // ACTIVE | PAUSED | COMPLETED | ABANDONED
+  senseIds      String // JSON array of sense ids for this run
+  config        String // JSON public config
+  answerKey     String? // JSON SERVER-ONLY answers (never serialized to clients)
+  items         String? // JSON sanitized items shown to the student
+  currentIndex  Int       @default(0)
+  progress      String? // JSON activity-specific progress + live-mirror projection
+  mirrorVersion Int       @default(0)
+  score         Float?
+  correctCount  Int       @default(0)
+  incorrectCount Int      @default(0)
+  startedAt     DateTime  @default(now())
+  endedAt       DateTime?
+  updatedAt     DateTime  @updatedAt
+  events        LearningEvent[]
+  @@index([studentId])
+  @@index([status])
+}
+
+// ---------------------------------------------------------------------------
+// Student learning states (one row per student×sense) + FSRS + review history
+// ---------------------------------------------------------------------------
+
+model StudentSenseState {
+  id             String    @id @default(cuid())
+  studentId      String
+  student        Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  senseId        String
+  sense          Sense     @relation(fields: [senseId], references: [id], onDelete: Cascade)
+  status         String    @default("ASSIGNED") // ASSIGNED | ENCOUNTERED | LEARNING | REVIEWING | MASTERED | RETIRED
+  // FSRS scheduling state (FSRS-4.5, 17 weights)
+  fsrsState      String    @default("NEW") // NEW | LEARNING | REVIEW | RELEARNING
+  difficulty     Float?
+  stability      Float?
+  retrievability Float?
+  lastReviewAt   DateTime?
+  nextReviewAt   DateTime?
+  learningStep   Int       @default(0)
+  lapses         Int       @default(0)
+  reps           Int       @default(0)
+  // aggregates
+  reviewCount    Int       @default(0)
+  correctCount   Int       @default(0)
+  incorrectCount Int       @default(0)
+  streak         Int       @default(0)
+  firstLearnedAt DateTime?
+  assignedAt     DateTime?
+  // teacher override handling
+  manualOverride Boolean   @default(false)
+  lastModifiedBy String    @default("AUTO") // AUTO | TEACHER
+  overrideNote   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  reviews        ReviewLog[]
+  @@unique([studentId, senseId])
+  @@index([studentId, status])
+  @@index([nextReviewAt])
+  @@index([senseId])
+}
+
+model ReviewLog {
+  id           String            @id @default(cuid())
+  stateId      String
+  state        StudentSenseState @relation(fields: [stateId], references: [id], onDelete: Cascade)
+  studentId    String
+  senseId      String
+  activityType String
+  sessionId    String?
+  rating       Int // FSRS rating 1=Again 2=Hard 3=Good 4=Easy
+  correct      Boolean
+  stateBefore  String // JSON snapshot
+  stateAfter   String // JSON snapshot
+  elapsedMs    Int?
+  reviewedAt   DateTime          @default(now())
+  @@index([studentId, senseId])
+  @@index([sessionId])
+}
+
+// ---------------------------------------------------------------------------
+// Standardized learning events (append-only, idempotent by client eventId)
+// ---------------------------------------------------------------------------
+
+model LearningEvent {
+  id            String          @id // client-generated UUID (idempotency key)
+  sessionId     String?
+  session       ActivitySession? @relation(fields: [sessionId], references: [id])
+  studentId     String
+  student       Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  senseId       String?
+  sense         Sense?          @relation(fields: [senseId], references: [id])
+  activityType  String
+  type          String // ACTIVITY_STARTED | CARD_SHOWN | ANSWER_SUBMITTED | ANSWER_CORRECT | ANSWER_INCORRECT | MATCH_FOUND | MATCH_FAILED | QUESTION_COMPLETED | ACTIVITY_PAUSED | ACTIVITY_FINISHED
+  direction     String? // EN_PL | PL_EN
+  response      String?
+  correct       Boolean?
+  responseTimeMs Int?
+  sequence      Int // per-session monotonic counter (server assigned)
+  eventVersion  Int             @default(1)
+  payload       String? // JSON activity-specific extension
+  createdAt     DateTime        @default(now())
+  @@index([sessionId, sequence])
+  @@index([studentId, createdAt])
+  @@index([type])
+}

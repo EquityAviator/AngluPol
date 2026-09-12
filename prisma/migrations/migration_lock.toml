@@ -1,0 +1,4 @@
+# This lock file pins the migration provider for this repository's dev database.
+# Development uses SQLite. For production PostgreSQL, follow docs/MIGRATIONS.md
+# §3 ("Switching to PostgreSQL") — one-time provider switch + baseline migration.
+provider = "sqlite"

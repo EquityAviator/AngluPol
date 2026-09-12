@@ -1,0 +1,183 @@
+{
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/eng-pol.tei": {
+    "file": "freedict-eng-pol.tei",
+    "sha256": "ddde8168f660d257cf8880f99251020b36a0e9175ef9d7a4d5846d8c6486c102",
+    "size": 12956,
+    "timestamp": "2026-09-12T16:51:04Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/a.xml": {
+    "file": "freedict-eng-pol-a.xml",
+    "sha256": "4c5af9bd910aec6c652559bdbd1dc21059f3c851379dd89815b82b9b492db127",
+    "size": 812159,
+    "timestamp": "2026-09-12T16:51:04Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/b.xml": {
+    "file": "freedict-eng-pol-b.xml",
+    "sha256": "7aa592fa6bce2dccf4655fa60288fa8022bf8ae58a8434f07afc4ad1abc8c8b9",
+    "size": 822017,
+    "timestamp": "2026-09-12T16:51:05Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/c.xml": {
+    "file": "freedict-eng-pol-c.xml",
+    "sha256": "68badeae6ae0367659fba658e4c95398a87fe0168b6076c1b44d67c942bca9aa",
+    "size": 1029060,
+    "timestamp": "2026-09-12T16:51:06Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/d.xml": {
+    "file": "freedict-eng-pol-d.xml",
+    "sha256": "292e4bf9be2e5b0c80ddfff2d76ecd60bd468e2362d50957608571da37006117",
+    "size": 791206,
+    "timestamp": "2026-09-12T16:51:06Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/e.xml": {
+    "file": "freedict-eng-pol-e.xml",
+    "sha256": "56857d4ee560b64f27728a486dbe2aa257218bc352cf3d3daba1e6cd36ca1f4c",
+    "size": 563001,
+    "timestamp": "2026-09-12T16:51:07Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/f.xml": {
+    "file": "freedict-eng-pol-f.xml",
+    "sha256": "ab2d36bf247256246d53b61e27e108b8a6a26f884385270442ae188f3fe7452d",
+    "size": 703625,
+    "timestamp": "2026-09-12T16:51:08Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/g.xml": {
+    "file": "freedict-eng-pol-g.xml",
+    "sha256": "00c2abbf8a0e09229429e02fa18f55ecaa61b676b2b4e834f9b89d5d9f1d9d01",
+    "size": 407080,
+    "timestamp": "2026-09-12T16:51:08Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/h.xml": {
+    "file": "freedict-eng-pol-h.xml",
+    "sha256": "f602654bcea3e9bcd900060f14fc01667f775189a54caa52b2b815d6c9d4822d",
+    "size": 467930,
+    "timestamp": "2026-09-12T16:51:09Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/i.xml": {
+    "file": "freedict-eng-pol-i.xml",
+    "sha256": "4509a533f77bec7155c6f854be42921b018dc575548c3b4883773b7387c4da8b",
+    "size": 553722,
+    "timestamp": "2026-09-12T16:51:09Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/j.xml": {
+    "file": "freedict-eng-pol-j.xml",
+    "sha256": "79f8c258067815fcfd89ebdc7d7cc83a432e6a93e8bd376a7971187412f1a239",
+    "size": 100833,
+    "timestamp": "2026-09-12T16:51:10Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/k.xml": {
+    "file": "freedict-eng-pol-k.xml",
+    "sha256": "cee24d7b0a4fc161c7db5974acdc42f0714507bf812a8021492029a908a1e3a7",
+    "size": 72681,
+    "timestamp": "2026-09-12T16:51:10Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/l.xml": {
+    "file": "freedict-eng-pol-l.xml",
+    "sha256": "b5d032dd030e72875a9921fc517bc82dac64a4a93925f60cfc627c6511c87577",
+    "size": 383594,
+    "timestamp": "2026-09-12T16:51:11Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/m.xml": {
+    "file": "freedict-eng-pol-m.xml",
+    "sha256": "628765ee11ffd00b9026ec21f54b8785df083e1b518af11266c05894919bebaa",
+    "size": 603103,
+    "timestamp": "2026-09-12T16:51:12Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/n.xml": {
+    "file": "freedict-eng-pol-n.xml",
+    "sha256": "80e1482c0532756185e611d0783f59ce510162c7e59c96fbb20daeb5715ed14f",
+    "size": 245640,
+    "timestamp": "2026-09-12T16:51:13Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/o.xml": {
+    "file": "freedict-eng-pol-o.xml",
+    "sha256": "82e0148cd6da754744c0195a282d7cb3db68c07a640f32a28bb0c51464e5a5fd",
+    "size": 309285,
+    "timestamp": "2026-09-12T16:51:13Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/p.xml": {
+    "file": "freedict-eng-pol-p.xml",
+    "sha256": "a316c02fcbcdb956ab1acdcccee407e9bfce43bb2e8dd02d1e9d1fabb4da794c",
+    "size": 1100601,
+    "timestamp": "2026-09-12T16:51:14Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/q.xml": {
+    "file": "freedict-eng-pol-q.xml",
+    "sha256": "6c088f382d9fb03c131b215da670cd77cc1ccc884e379f78d6698c0badbe2e9c",
+    "size": 58319,
+    "timestamp": "2026-09-12T16:51:14Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/r.xml": {
+    "file": "freedict-eng-pol-r.xml",
+    "sha256": "c94d488103baaba87b6f34b499eb6766f9538545076c4278f8dde32f97baf2fb",
+    "size": 721387,
+    "timestamp": "2026-09-12T16:51:15Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/s.xml": {
+    "file": "freedict-eng-pol-s.xml",
+    "sha256": "fa29b5b2018bdfc1a2469c225239c24d22d0acfa46c596ba04b5897eccc21f70",
+    "size": 1550558,
+    "timestamp": "2026-09-12T16:51:16Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/t.xml": {
+    "file": "freedict-eng-pol-t.xml",
+    "sha256": "05885a7e2a5ecd5644d2ea12f129c2846dac63ef6b18db09a96e15b310fea237",
+    "size": 620738,
+    "timestamp": "2026-09-12T16:51:23Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/u.xml": {
+    "file": "freedict-eng-pol-u.xml",
+    "sha256": "cad79edd8c38166ee9eaa593ac85cd977cd424549d2eb36e4e5714a3034fd294",
+    "size": 210075,
+    "timestamp": "2026-09-12T16:51:24Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/v.xml": {
+    "file": "freedict-eng-pol-v.xml",
+    "sha256": "973df0bb7995e65574d96659211ddf17aa76eda64df0e64fdcd770d6ca42dd17",
+    "size": 171224,
+    "timestamp": "2026-09-12T16:51:24Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/w.xml": {
+    "file": "freedict-eng-pol-w.xml",
+    "sha256": "14fabebbd6f7f99e2490e8d63f1bc6a43f78d248026cc2093f7b576cae4a70c7",
+    "size": 384714,
+    "timestamp": "2026-09-12T16:51:25Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/x.xml": {
+    "file": "freedict-eng-pol-x.xml",
+    "sha256": "36a701e82b99d3b6373fcdfa2a491d03f41a99a32abfa148c595cd559c70e782",
+    "size": 4376,
+    "timestamp": "2026-09-12T16:51:25Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/y.xml": {
+    "file": "freedict-eng-pol-y.xml",
+    "sha256": "6d2fc4d6d9389125cddda0fba7b9bdff62fd6c0147022e3fcdfa1d07b9d8fdbb",
+    "size": 37559,
+    "timestamp": "2026-09-12T16:51:26Z"
+  },
+  "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/eng-pol/letters/z.xml": {
+    "file": "freedict-eng-pol-z.xml",
+    "sha256": "698f7fa1e6399e3501355011b421d2bd3765b4474173c30e59048e68ad0a0db7",
+    "size": 16018,
+    "timestamp": "2026-09-12T16:51:26Z"
+  },
+  "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt": {
+    "file": "en_50k.txt",
+    "sha256": "5351ff405b1126ef555791dd4d9798a48e3e9a501a9fc481a9da957752cfb458",
+    "size": 622749,
+    "timestamp": "2026-09-12T16:51:40Z"
+  },
+  "https://raw.githubusercontent.com/sapbmw/The-Oxford-3000/master/The_Oxford_3000.txt": {
+    "file": "oxford3000.txt",
+    "sha256": "959cfd7e37b5f11b0752575d7aa17c9d00fd4ad33dbb81891943941954dd2884",
+    "size": 33559,
+    "timestamp": "2026-09-12T16:51:41Z"
+  },
+  "stitched:freedict-eng-pol": {
+    "file": "freedict-eng-pol-combined.tei",
+    "letters": 26,
+    "sha256": "397f24496b242f9b6736955ff1cc8eab29470fd37a1f2d73d4a908aec8c46344",
+    "size": 12739951,
+    "timestamp": "2026-09-12T17:41:06Z"
+  }
+}

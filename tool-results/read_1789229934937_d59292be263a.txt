@@ -1,0 +1,1525 @@
+     1→"""
+     2→pipeline/taxonomy.py — three-level topic taxonomy for the sense classification.
+     3→
+     4→Structure: Domain (level 1) -> Subcategory (level 2) -> Category (level 3, leaf).
+     5→~21 domains, ~130 subcategories, ~1000 leaves.  Every node carries:
+     6→  slug    — globally-unique, lowercase-hyphen (leaf slugs are namespaced by
+     7→            their subcategory slug so collisions are impossible)
+     8→  nameEn  — English display name
+     9→  namePl  — Polish display name
+    10→
+    11→LEAF_KEYWORDS maps leaf slug -> list of English/Polish keyword patterns used by
+    12→the classifier (see process.step_categories).  Matching semantics: each pattern
+    13→is matched case-insensitively with a word-start boundary (regex ``\\b<pattern>``)
+    14→against the haystack "lemma + definition + Polish translations".  Leaves without
+    15→an explicit entry fall back to auto-derived patterns from their English name
+    16→(see `keywords_for_leaf`); that fallback is part of the documented heuristics
+    17→(README.md).
+    18→"""
+    19→
+    20→from __future__ import annotations
+    21→
+    22→import re
+    23→from typing import Dict, List, Optional, Tuple
+    24→
+    25→# (domain_slug, nameEn, namePl, [(sub_slug, sub_en, sub_pl, [(leaf_en, leaf_pl), ...]), ...])
+    26→TAXONOMY: List[Tuple[str, str, str, List[Tuple[str, str, str, List[Tuple[str, str]]]]]] = [
+    27→    # ------------------------------------------------------------------ 1
+    28→    ("everyday-life", "Everyday Life", "Życie codzienne", [
+    29→        ("everyday-life-daily-routines", "Daily Routines", "Codzienne czynności", [
+    30→            ("waking up", "budzenie się"), ("sleeping", "sen i spanie"),
+    31→            ("hygiene", "higiena"), ("getting dressed", "ubieranie się"),
+    32→            ("housework", "prace domowe"), ("errands", "zlecenia i sprawunki"),
+    33→            ("free time", "czas wolny"), ("rest", "odpoczynek"),
+    34→        ]),
+    35→        ("everyday-life-personal-objects", "Personal Objects", "Przedmioty osobiste", [
+    36→            ("wallets and purses", "portfele"), ("keys", "klucze"),
+    37→            ("glasses", "okulary"), ("watches", "zegarki"),
+    38→            ("phones", "telefony"), ("bags and backpacks", "torby i plecaki"),
+    39→            ("umbrellas", "parasole"), ("cosmetics", "kosmetyki"),
+    40→        ]),
+    41→        ("everyday-life-shopping", "Shopping", "Zakupy", [
+    42→            ("shops", "sklepy"), ("paying", "płacenie"),
+    43→            ("prices", "ceny"), ("groceries", "artykuły spożywcze"),
+    44→            ("clothing stores", "sklepy odzieżowe"), ("markets", "targi"),
+    45→            ("discounts", "rabaty"), ("baskets and carts", "koszyki i wózki"),
+    46→        ]),
+    47→        ("everyday-life-food-meals", "Meals", "Posiłki", [
+    48→            ("breakfast", "śniadanie"), ("lunch", "lunch"),
+    49→            ("dinner", "kolacja"), ("snacks", "przekąski"),
+    50→            ("dining out", "jedzenie na mieście"), ("cooking", "gotowanie"),
+    51→            ("baking", "pieczenie"), ("leftovers", "resztki"),
+    52→        ]),
+    53→        ("everyday-life-weather-seasons", "Weather & Seasons", "Pogoda i pory roku", [
+    54→            ("sun and heat", "słońce i upał"), ("rain", "deszcz"),
+    55→            ("snow and ice", "śnieg i lód"), ("wind and storms", "wiatr i burze"),
+    56→            ("clouds and fog", "chmury i mgła"), ("spring", "wiosna"),
+    57→            ("summer", "lato"), ("autumn", "jesień"), ("winter", "zima"),
+    58→        ]),
+    59→        ("everyday-life-clothing-fashion", "Clothing & Fashion", "Ubrania i moda", [
+    60→            ("tops", "góry"), ("bottoms", "spodnie i spódnice"),
+    61→            ("outerwear", "okrycia wierzchnie"), ("footwear", "obuwie"),
+    62→            ("accessories", "akcesoria"), ("fabrics", "tkaniny"),
+    63→            ("sizes and fit", "rozmiary i krój"), ("jewelry", "biżuteria"),
+    64→        ]),
+    65→        ("everyday-life-celebrations", "Celebrations & Holidays", "Święta i uroczystości", [
+    66→            ("birthdays", "urodziny"), ("weddings", "wesela"),
+    67→            ("christmas", "Boże Narodzenie"), ("easter", "Wielkanoc"),
+    68→            ("national holidays", "święta narodowe"), ("parties", "imprezy"),
+    69→            ("gifts", "prezenty"),
+    70→        ]),
+    71→    ]),
+    72→    # ------------------------------------------------------------------ 2
+    73→    ("people-society", "People & Society", "Ludzie i społeczeństwo", [
+    74→        ("people-society-family", "Family & Kinship", "Rodzina", [
+    75→            ("parents", "rodzice"), ("siblings", "rodzeństwo"),
+    76→            ("grandparents", "dziadkowie"), ("marriage", "małżeństwo"),
+    77→            ("children", "dzieci"), ("relatives", "krewni"),
+    78→            ("in-laws", "powinowaci"),
+    79→        ]),
+    80→        ("people-society-relationships", "Relationships", "Relacje", [
+    81→            ("friendship", "przyjaźń"), ("love", "miłość"),
+    82→            ("conflict", "konflikt"), ("dating", "randki"), ("trust", "zaufanie"),
+    83→        ]),
+    84→        ("people-society-appearance", "Appearance", "Wygląd", [
+    85→            ("face", "twarz"), ("hair", "włosy"), ("body shape", "sylwetka"),
+    86→            ("skin", "skóra"), ("beauty", "uroda"),
+    87→        ]),
+    88→        ("people-society-personality", "Personality Traits", "Cechy charakteru", [
+    89→            ("kindness", "życzliwość"), ("honesty", "uczciwość"),
+    90→            ("courage", "odwaga"), ("stubbornness", "upór"),
+    91→            ("cheerfulness", "pogoda ducha"), ("shyness", "nieśmiałość"),
+    92→            ("generosity", "hojność"),
+    93→        ]),
+    94→        ("people-society-social-groups", "Social Groups", "Grupy społeczne", [
+    95→            ("community", "społeczność"), ("neighbours", "sąsiedzi"),
+    96→            ("strangers", "obcy ludzie"), ("crowds", "tłumy"), ("clubs", "kluby"),
+    97→        ]),
+    98→        ("people-society-life-stages", "Life Stages", "Etapy życia", [
+    99→            ("birth", "narodziny"), ("childhood", "dzieciństwo"),
+   100→            ("adolescence", "dojrzewanie"), ("adulthood", "dorosłość"),
+   101→            ("old age", "starość"), ("death", "śmierć"),
+   102→        ]),
+   103→        ("people-society-customs", "Customs & Traditions", "Zwyczaje i tradycje", [
+   104→            ("politeness", "grzeczność"), ("etiquette", "etykieta"),
+   105→            ("folklore", "folklor"),
+   106→        ]),
+   107→    ]),
+   108→    # ------------------------------------------------------------------ 3
+   109→    ("food-drink", "Food & Drink", "Jedzenie i picie", [
+   110→        ("food-drink-fruits", "Fruits", "Owoce", [
+   111→            ("apples and pears", "jabłka i gruszki"), ("citrus", "cytrusy"),
+   112→            ("berries", "jagody"), ("stone fruits", "owoce pestkowe"),
+   113→            ("tropical fruits", "owoce tropikalne"), ("melons", "melony"),
+   114→            ("dried fruits", "owoce suszone"),
+   115→        ]),
+   116→        ("food-drink-vegetables", "Vegetables", "Warzywa", [
+   117→            ("root vegetables", "warzywa korzeniowe"), ("leafy vegetables", "warzywa liściaste"),
+   118→            ("alliums", "cebulowe"), ("legumes", "rośliny strączkowe"),
+   119→            ("squash", "dyniowate"), ("mushrooms", "grzyby"), ("herbs", "zioła"),
+   120→        ]),
+   121→        ("food-drink-meat-fish", "Meat & Fish", "Mięso i ryby", [
+   122→            ("poultry", "drób"), ("beef", "wołowina"), ("pork", "wieprzowina"),
+   123→            ("lamb and game", "jagnięcina i dziczyzna"), ("fish", "ryby"),
+   124→            ("seafood", "owoce morza"), ("cured meats", "wędliny"),
+   125→        ]),
+   126→        ("food-drink-dairy-eggs", "Dairy & Eggs", "Nabiał i jaja", [
+   127→            ("milk", "mleko"), ("cheese", "sery"), ("yoghurt", "jogurt"),
+   128→            ("butter and cream", "masło i śmietana"), ("eggs", "jaja"),
+   129→        ]),
+   130→        ("food-drink-grains-baking", "Grains & Baking", "Zboża i wypieki", [
+   131→            ("bread", "pieczywo"), ("pastry", "ciasta francuskie i muffiny"),
+   132→            ("cakes", "ciasta"), ("pasta", "makarony"),
+   133→            ("rice and cereals", "ryż i płatki"), ("flour", "mąka"),
+   134→            ("cookies", "ciasteczka"),
+   135→        ]),
+   136→        ("food-drink-sweets-snacks", "Sweets & Snacks", "Słodycze i przekąski", [
+   137→            ("chocolate", "czekolada"), ("candy", "cukierki"),
+   138→            ("ice cream", "lody"), ("crisps and crackers", "chipsy i krakersy"),
+   139→            ("nuts", "orzechy"), ("jam and honey", "dżem i miód"),
+   140→        ]),
+   141→        ("food-drink-beverages", "Beverages", "Napoje", [
+   142→            ("water", "woda"), ("coffee", "kawa"), ("tea", "herbata"),
+   143→            ("juice", "sok"), ("soft drinks", "napoje gazowane"),
+   144→            ("beer", "piwo"), ("wine", "wino"), ("spirits", "alkohole mocne"),
+   145→        ]),
+   146→        ("food-drink-condiments", "Condiments & Spices", "Przyprawy i dodatki", [
+   147→            ("salt and pepper", "sól i pieprz"), ("spices", "przyprawy"),
+   148→            ("sauces", "sosy"), ("oils", "oleje"), ("vinegar", "ocet"),
+   149→            ("sugar", "cukier"),
+   150→        ]),
+   151→    ]),
+   152→    # ------------------------------------------------------------------ 4
+   153→    ("home-living", "Home & Living", "Dom i mieszkanie", [
+   154→        ("home-living-rooms", "Rooms & Spaces", "Pokoje i przestrzenie", [
+   155→            ("kitchen", "kuchnia"), ("bathroom", "łazienka"),
+   156→            ("bedroom", "sypialnia"), ("living room", "pokój dzienny"),
+   157→            ("garden and balcony", "ogród i balkon"),
+   158→            ("attic and basement", "strych i piwnica"), ("hallway", "korytarz"),
+   159→        ]),
+   160→        ("home-living-furniture", "Furniture", "Meble", [
+   161→            ("seating", "siedziska"), ("tables", "stoły"), ("beds", "łóżka"),
+   162→            ("storage furniture", "meble do przechowywania"), ("desks", "biurka"),
+   163→            ("outdoor furniture", "meble ogrodowe"),
+   164→        ]),
+   165→        ("home-living-appliances", "Appliances", "Sprzęty domowe", [
+   166→            ("laundry appliances", "sprzęt do prania"),
+   167→            ("kitchen appliances", "sprzęt kuchenny"),
+   168→            ("cleaning devices", "urządzenia do sprzątania"),
+   169→            ("heating and cooling", "ogrzewanie i chłodzenie"),
+   170→        ]),
+   171→        ("home-living-tableware", "Tableware", "Zastawa stołowa", [
+   172→            ("dishes", "naczynia"), ("glasses and cups", "szklanki i kubki"),
+   173→            ("cutlery", "sztućce"), ("pots and pans", "garnek i patelnie"),
+   174→            ("containers", "pojemniki"),
+   175→        ]),
+   176→        ("home-living-cleaning", "Cleaning & Order", "Sprzątanie i porządek", [
+   177→            ("cleaning tools", "narzędzia do sprzątania"), ("tidying", "porządkowanie"),
+   178→            ("waste", "odpady"),
+   179→        ]),
+   180→        ("home-living-structure", "House Structure", "Konstrukcja domu", [
+   181→            ("walls and floors", "ściany i podłogi"),
+   182→            ("doors and windows", "drzwi i okna"), ("roof", "dach"),
+   183→            ("stairs", "schody"), ("fireplace", "kominek"),
+   184→        ]),
+   185→        ("home-living-tools", "Tools & Hardware", "Narzędzia", [
+   186→            ("hand tools", "narzędzia ręczne"), ("power tools", "narzędzia elektryczne"),
+   187→            ("fasteners", "łączniki"), ("paints", "farby"),
+   188→        ]),
+   189→    ]),
+   190→    # ------------------------------------------------------------------ 5
+   191→    ("travel-transport", "Travel & Transport", "Podróże i transport", [
+   192→        ("travel-transport-road-vehicles", "Road Vehicles", "Pojazdy drogowe", [
+   193→            ("cars", "samochody"), ("bicycles", "rowery"),
+   194→            ("motorcycles", "motocykle"), ("trucks and vans", "ciężarówki i busy"),
+   195→            ("buses", "autobusy"),
+   196→        ]),
+   197→        ("travel-transport-rail-air-water", "Rail, Air & Water", "Kolej, loty i woda", [
+   198→            ("trains", "pociągi"), ("planes", "samoloty"),
+   199→            ("ships and boats", "statki i łodzie"), ("airports", "lotniska"),
+   200→            ("stations", "dworce"),
+   201→        ]),
+   202→        ("travel-transport-planning", "Travel Planning", "Planowanie podróży", [
+   203→            ("tickets", "bilety"), ("luggage", "bagaż"),
+   204→            ("accommodation", "noclegi"), ("bookings", "rezerwacje"),
+   205→            ("passports and visas", "paszporty i wizy"), ("maps", "mapy"),
+   206→        ]),
+   207→        ("travel-transport-directions", "Directions & Movement", "Kierunki i ruch", [
+   208→            ("turning", "skręcanie"), ("distance", "odległość"),
+   209→            ("speed", "prędkość"), ("arriving and leaving", "przyjazdy i wyjazdy"),
+   210→            ("getting lost", "gubienie drogi"),
+   211→        ]),
+   212→        ("travel-transport-infrastructure", "Road Infrastructure", "Infrastruktura drogowa", [
+   213→            ("roads", "drogi"), ("bridges and tunnels", "mosty i tunele"),
+   214→            ("traffic signs", "znaki drogowe"), ("fuel stations", "stacje paliw"),
+   215→            ("parking", "parkowanie"),
+   216→        ]),
+   217→        ("travel-transport-tourism", "Tourism", "Turystyka", [
+   218→            ("sightseeing", "zwiedzanie"), ("beaches", "plaże"),
+   219→            ("camping", "kemping"), ("resorts", "kurorty"), ("souvenirs", "pamiątki"),
+   220→        ]),
+   221→    ]),
+   222→    # ------------------------------------------------------------------ 6
+   223→    ("work-business", "Work & Business", "Praca i biznes", [
+   224→        ("work-business-white-collar", "White-Collar Professions", "Zawody biurowe", [
+   225→            ("management", "kierownictwo"), ("office staff", "pracownicy biurowi"),
+   226→            ("engineering professions", "inżynierowie"), ("law professions", "prawnicy"),
+   227→            ("medicine professions", "lekarze"), ("teaching professions", "nauczyciele"),
+   228→            ("science professions", "naukowcy"), ("media professions", "mediasy"),
+   229→        ]),
+   230→        ("work-business-trades", "Skilled Trades", "Zawody rzemieślnicze", [
+   231→            ("construction trades", "budowlanci"), ("mechanics", "mechanicy"),
+   232→            ("tailors", "krawcy"), ("chefs", "kucharze"),
+   233→            ("hairdressers", "fryzjerzy"), ("farmers", "rolnicy"),
+   234→        ]),
+   235→        ("work-business-workplace", "Workplace", "Miejsce pracy", [
+   236→            ("meetings", "spotkania"), ("deadlines", "terminy"),
+   237→            ("shifts", "zmiany"), ("breaks", "przerwy"),
+   238→            ("colleagues", "koledzy z pracy"), ("work equipment", "wyposażenie pracy"),
+   239→        ]),
+   240→        ("work-business-job-hunting", "Job Hunting", "Szukanie pracy", [
+   241→            ("applications", "aplikacje o pracę"), ("interviews", "rozmowy kwalifikacyjne"),
+   242→            ("contracts", "umowy"), ("promotion", "awans"), ("resignation", "wypowiedzenie"),
+   243→        ]),
+   244→        ("work-business-company", "Company Structure", "Struktura firmy", [
+   245→            ("departments", "działy"), ("startups", "startupy"),
+   246→            ("corporations", "korporacje"), ("small business", "mały biznes"),
+   247→        ]),
+   248→        ("work-business-marketing", "Marketing & Sales", "Marketing i sprzedaż", [
+   249→            ("advertising", "reklama"), ("customers", "klienci"),
+   250→            ("deals", "transakcje"), ("brands", "marki"),
+   251→        ]),
+   252→        ("work-business-communication", "Business Communication", "Komunikacja biznesowa", [
+   253→            ("presentations", "prezentacje"), ("negotiations", "negocjacje"),
+   254→            ("reports", "raporty"), ("correspondence", "korespondencja"),
+   255→        ]),
+   256→    ]),
+   257→    # ------------------------------------------------------------------ 7
+   258→    ("money-finance", "Money & Finance", "Pieniądze i finanse", [
+   259→        ("money-finance-payment", "Payments", "Płatności", [
+   260→            ("cash", "gotówka"), ("cards", "karty płatnicze"),
+   261→            ("transfers", "przelewy"), ("online payments", "płatności online"),
+   262→            ("cheques", "czeki"),
+   263→        ]),
+   264→        ("money-finance-banking", "Banking", "Bankowość", [
+   265→            ("accounts", "konta"), ("loans", "kredyty"), ("savings", "oszczędności"),
+   266→            ("interest rates", "oprocentowanie"), ("mortgages", "hipoteki"),
+   267→        ]),
+   268→        ("money-finance-income-taxes", "Income & Taxes", "Dochody i podatki", [
+   269→            ("salary", "pensja"), ("wages", "płaca"), ("taxes", "podatki"),
+   270→            ("benefits", "świadczenia"), ("pensions", "emerytury"),
+   271→        ]),
+   272→        ("money-finance-spending", "Spending & Saving", "Wydatki i oszczędzanie", [
+   273→            ("budgeting", "budżetowanie"), ("bills", "rachunki"), ("debts", "długi"),
+   274→            ("bargains", "okazje"), ("spending habits", "nawyki wydatkowe"),
+   275→        ]),
+   276→        ("money-finance-investing", "Investing", "Inwestowanie", [
+   277→            ("stocks", "akcje"), ("bonds", "obligacje"), ("funds", "fundusze"),
+   278→            ("real estate", "nieruchomości"), ("crypto", "kryptowaluty"),
+   279→        ]),
+   280→        ("money-finance-currency", "Currency & Exchange", "Waluty i wymiana", [
+   281→            ("coins and notes", "monety i banknoty"), ("exchange rates", "kursy walut"),
+   282→            ("foreign currency", "waluta obca"),
+   283→        ]),
+   284→    ]),
+   285→    # ------------------------------------------------------------------ 8
+   286→    ("education-learning", "Education & Learning", "Edukacja i nauka", [
+   287→        ("education-learning-school", "School Life", "Życie szkolne", [
+   288→            ("primary school", "szkoła podstawowa"), ("secondary school", "szkoła średnia"),
+   289→            ("school subjects", "przedmioty szkolne"), ("timetables", "plany lekcji"),
+   290→            ("breaks", "przerwy"), ("school buildings", "budynki szkolne"),
+   291→        ]),
+   292→        ("education-learning-university", "University", "Studia", [
+   293→            ("lectures", "wykłady"), ("degrees", "stopnie naukowe"),
+   294→            ("campus", "kampus"), ("academic research", "badania naukowe"),
+   295→            ("dormitories", "akademiki"),
+   296→        ]),
+   297→        ("education-learning-studying", "Studying", "Uczenie się", [
+   298→            ("homework", "prace domowe"), ("exams", "egzaminy"),
+   299→            ("notes", "notatki"), ("memorising", "zapamiętywanie"),
+   300→            ("revision", "powtórki"),
+   301→        ]),
+   302→        ("education-learning-teaching", "Teaching", "Nauczanie", [
+   303→            ("teachers", "nauczyciele"), ("lessons", "lekcje"),
+   304→            ("grading", "ocenianie"), ("discipline", "dyscyplina"),
+   305→        ]),
+   306→        ("education-learning-materials", "Materials & Equipment", "Materiały i przybory", [
+   307→            ("books", "książki"), ("stationery", "przybory szkolne"),
+   308→            ("boards", "tablice"), ("backpacks", "plecaki"),
+   309→        ]),
+   310→        ("education-learning-languages", "Language Learning", "Nauka języków", [
+   311→            ("vocabulary", "słownictwo"), ("grammar", "gramatyka"),
+   312→            ("pronunciation", "wymowa"), ("fluency", "płynność"),
+   313→        ]),
+   314→    ]),
+   315→    # ------------------------------------------------------------------ 9
+   316→    ("health-body", "Health & Body", "Zdrowie i ciało", [
+   317→        ("health-body-body-parts", "Body Parts", "Części ciała", [
+   318→            ("head and face", "głowa i twarz"), ("torso", "tułów"),
+   319→            ("limbs", "kończyny"), ("internal organs", "narządy wewnętrzne"),
+   320→            ("bones and joints", "kości i stawy"), ("skin hair nails", "skóra, włosy, paznokcie"),
+   321→        ]),
+   322→        ("health-body-illness", "Illness", "Choroby", [
+   323→            ("common illnesses", "powszechne choroby"), ("chronic diseases", "choroby przewlekłe"),
+   324→            ("infections", "infekcje"), ("allergies", "alergie"), ("injuries", "urazy"),
+   325→        ]),
+   326→        ("health-body-symptoms", "Symptoms", "Objawy", [
+   327→            ("pain", "ból"), ("fever", "gorączka"), ("coughing", "kaszel"),
+   328→            ("fatigue", "zmęczenie"), ("dizziness", "zawroty głowy"),
+   329→        ]),
+   330→        ("health-body-treatment", "Treatment & Medicine", "Leczenie i leki", [
+   331→            ("medication", "leki"), ("surgery", "chirurgia"), ("therapy", "terapia"),
+   332→            ("first aid", "pierwsza pomoc"), ("home remedies", "domowe sposoby"),
+   333→        ]),
+   334→        ("health-body-healthcare", "Healthcare System", "Ochrona zdrowia", [
+   335→            ("doctors", "lekarze"), ("hospitals", "szpitale"), ("pharmacies", "apteki"),
+   336→            ("insurance", "ubezpieczenie"), ("appointments", "wizyty"),
+   337→        ]),
+   338→        ("health-body-lifestyle", "Healthy Lifestyle", "Zdrowy styl życia", [
+   339→            ("exercise habits", "ćwiczenia"), ("diets", "dieta"),
+   340→            ("sleep hygiene", "higiena snu"), ("wellbeing", "dobrostan"),
+   341→        ]),
+   342→    ]),
+   343→    # ------------------------------------------------------------------ 10
+   344→    ("nature-environment", "Nature & Environment", "Natura i środowisko", [
+   345→        ("nature-environment-plants", "Plants & Trees", "Rośliny i drzewa", [
+   346→            ("flowers", "kwiaty"), ("trees", "drzewa"), ("bushes", "krzewy"),
+   347→            ("grasses", "trawy"), ("mosses and ferns", "mchy i paprocie"),
+   348→            ("crops", "uprawy"),
+   349→        ]),
+   350→        ("nature-environment-landscapes", "Landscapes", "Krajobraz", [
+   351→            ("mountains", "góry"), ("valleys", "doliny"), ("forests", "lasy"),
+   352→            ("deserts", "pustynie"), ("rivers and lakes", "rzeki i jeziora"),
+   353→            ("sea and coast", "morze i wybrzeże"), ("islands", "wyspy"),
+   354→        ]),
+   355→        ("nature-environment-weather-phenomena", "Weather Phenomena", "Zjawiska pogodowe", [
+   356→            ("rain and storms", "deszcze i burze"), ("drought", "susza"),
+   357→            ("floods", "powodzie"), ("frost", "mróz"), ("fog", "mgła"),
+   358→        ]),
+   359→        ("nature-environment-ecology", "Ecology", "Ekologia", [
+   360→            ("pollution", "zanieczyszczenie"), ("recycling", "recykling"),
+   361→            ("conservation", "ochrona przyrody"), ("climate change", "zmiany klimatu"),
+   362→            ("renewables", "odnawialne źródła energii"),
+   363→        ]),
+   364→        ("nature-environment-materials", "Natural Materials", "Materiały naturalne", [
+   365→            ("wood", "drewno"), ("stone", "kamień"), ("clay", "glina"),
+   366→            ("sand", "piasek"), ("coal", "węgiel"), ("minerals", "minerały"),
+   367→        ]),
+   368→        ("nature-environment-universe", "The Universe", "Wszechświat", [
+   369→            ("stars", "gwiazdy"), ("planets", "planety"), ("moon and sun", "księżyc i słońce"),
+   370→            ("galaxies", "galaktyki"), ("space exploration", "eksploracja kosmosu"),
+   371→        ]),
+   372→    ]),
+   373→    # ------------------------------------------------------------------ 11
+   374→    ("animals", "Animals", "Zwierzęta", [
+   375→        ("animals-pets", "Pets", "Zwierzęta domowe", [
+   376→            ("dogs", "psy"), ("cats", "koty"), ("small pets", "małe zwierzęta"),
+   377→            ("pet care", "opieka nad zwierzętami"),
+   378→        ]),
+   379→        ("animals-farm", "Farm Animals", "Zwierzęta gospodarskie", [
+   380→            ("cattle", "bydło"), ("pigs", "świnie"), ("sheep and goats", "owce i kozy"),
+   381→            ("poultry farming", "drób hodowlany"), ("horses", "konie"),
+   382→        ]),
+   383→        ("animals-wild-mammals", "Wild Mammals", "Dzikie ssaki", [
+   384→            ("big cats", "kotowate"), ("wolves and bears", "wilki i niedźwiedzie"),
+   385→            ("rodents", "gryzonie"), ("deer and antelopes", "jelenie i antylopy"),
+   386→            ("primates", "naczelne"), ("marine mammals", "ssaki morskie"),
+   387→        ]),
+   388→        ("animals-birds", "Birds", "Ptaki", [
+   389→            ("songbirds", "ptaki śpiewające"), ("birds of prey", "ptaki drapieżne"),
+   390→            ("waterbirds", "ptaki wodne"), ("farm birds", "ptaki hodowlane"),
+   391→        ]),
+   392→        ("animals-aquatic", "Fish & Aquatic Life", "Ryby i życie wodne", [
+   393→            ("freshwater fish", "ryby słodkowodne"), ("sea fish", "ryby morskie"),
+   394→            ("shellfish", "skorupiaki"), ("aquatic insects", "owady wodne"),
+   395→        ]),
+   396→        ("animals-insects", "Insects & Spiders", "Owady i pająki", [
+   397→            ("bees and wasps", "pszczoły i osy"), ("butterflies", "motyle"),
+   398→            ("beetles", "chrząszcze"), ("flies and mosquitoes", "muchy i komary"),
+   399→            ("spiders", "pająki"),
+   400→        ]),
+   401→        ("animals-reptiles", "Reptiles & Amphibians", "Gady i płazy", [
+   402→            ("snakes", "węże"), ("lizards", "jaszczurki"), ("turtles", "żółwie"),
+   403→            ("frogs", "żaby"),
+   404→        ]),
+   405→        ("animals-body-behaviour", "Animal Body & Behaviour", "Ciało i zachowanie zwierząt", [
+   406→            ("fur and feathers", "futro i pióra"), ("habitats", "siedliska"),
+   407→            ("feeding", "żerowanie"), ("animal movement", "poruszanie się zwierząt"),
+   408→            ("animal sounds", "odgłosy zwierząt"),
+   409→        ]),
+   410→    ]),
+   411→    # ------------------------------------------------------------------ 12
+   412→    ("science-technology", "Science & Technology", "Nauka i technologia", [
+   413→        ("science-technology-biology", "Biology", "Biologia", [
+   414→            ("cells and genetics", "komórki i genetyka"), ("evolution", "ewolucja"),
+   415→            ("anatomy research", "badania anatomiczne"), ("botany", "botanika"),
+   416→            ("zoology", "zoologia"),
+   417→        ]),
+   418→        ("science-technology-chemistry", "Chemistry", "Chemia", [
+   419→            ("elements", "pierwiastki"), ("compounds", "związki chemiczne"),
+   420→            ("reactions", "reakcje"), ("laboratory", "laboratorium"),
+   421→        ]),
+   422→        ("science-technology-physics", "Physics", "Fizyka", [
+   423→            ("mechanics", "mechanika"), ("electricity and magnetism", "elektryczność i magnetyzm"),
+   424→            ("optics", "optyka"), ("thermodynamics", "termodynamika"),
+   425→            ("relativity and quantum", "względność i kwanty"),
+   426→        ]),
+   427→        ("science-technology-mathematics", "Mathematics", "Matematyka", [
+   428→            ("arithmetic", "arytmetyka"), ("geometry", "geometria"),
+   429→            ("algebra", "algebra"), ("statistics", "statystyka"), ("calculus", "analiza matematyczna"),
+   430→        ]),
+   431→        ("science-technology-astronomy", "Astronomy", "Astronomia", [
+   432→            ("observation", "obserwacja"), ("cosmology", "kosmologia"),
+   433→        ]),
+   434→        ("science-technology-engineering", "Engineering", "Inżynieria", [
+   435→            ("construction engineering", "inżynieria budowlana"),
+   436→            ("mechanical engineering", "inżynieria mechaniczna"),
+   437→            ("electrical engineering", "inżynieria elektryczna"),
+   438→            ("materials science", "badania materiałów"),
+   439→        ]),
+   440→        ("science-technology-research", "Research Methods", "Metoda naukowa", [
+   441→            ("experiments", "eksperymenty"), ("hypotheses", "hipotezy"),
+   442→            ("publications", "publikacje"), ("measurements", "pomiary"),
+   443→        ]),
+   444→    ]),
+   445→    # ------------------------------------------------------------------ 13
+   446→    ("computing-internet", "Computing & Internet", "Informatyka i internet", [
+   447→        ("computing-internet-hardware", "Hardware", "Sprzęt komputerowy", [
+   448→            ("computers", "komputery"), ("peripherals", "peryferia"),
+   449→            ("components", "podzespoły"), ("mobile devices", "urządzenia mobilne"),
+   450→            ("storage", "pamięć masowa"),
+   451→        ]),
+   452→        ("computing-internet-software", "Software", "Oprogramowanie", [
+   453→            ("operating systems", "systemy operacyjne"), ("applications", "aplikacje"),
+   454→            ("office software", "oprogramowanie biurowe"),
+   455→            ("updates and licenses", "aktualizacje i licencje"),
+   456→        ]),
+   457→        ("computing-internet-web", "Internet & Web", "Internet i sieć", [
+   458→            ("websites", "strony internetowe"), ("browsers", "przeglądarki"),
+   459→            ("email", "poczta elektroniczna"), ("search", "wyszukiwanie"),
+   460→            ("downloads", "pobieranie"),
+   461→        ]),
+   462→        ("computing-internet-programming", "Programming", "Programowanie", [
+   463→            ("code", "kod"), ("bugs and debugging", "błędy i debugowanie"),
+   464→            ("algorithms", "algorytmy"), ("databases", "bazy danych"),
+   465→        ]),
+   466→        ("computing-internet-security", "Digital Security", "Bezpieczeństwo cyfrowe", [
+   467→            ("passwords", "hasła"), ("malware", "złośliwe oprogramowanie"),
+   468→            ("privacy", "prywatność"), ("backups", "kopie zapasowe"),
+   469→        ]),
+   470→        ("computing-internet-online-communication", "Online Communication", "Komunikacja online", [
+   471→            ("chats", "czaty"), ("social media", "media społecznościowe"),
+   472→            ("video calls", "rozmowy wideo"), ("forums", "fora"),
+   473→        ]),
+   474→    ]),
+   475→    # ------------------------------------------------------------------ 14
+   476→    ("arts-culture", "Arts & Culture", "Sztuka i kultura", [
+   477→        ("arts-culture-music", "Music", "Muzyka", [
+   478→            ("music genres", "gatunki muzyczne"), ("instruments", "instrumenty"),
+   479→            ("vocals", "śpiew"), ("notation", "nuty"), ("concerts", "koncerty"),
+   480→        ]),
+   481→        ("arts-culture-visual-arts", "Visual Arts", "Sztuki wizualne", [
+   482→            ("painting", "malarstwo"), ("drawing", "rysunek"),
+   483→            ("sculpture", "rzeźba"), ("photography", "fotografia"),
+   484→            ("exhibitions", "wystawy"),
+   485→        ]),
+   486→        ("arts-culture-literature", "Literature", "Literatura", [
+   487→            ("novels", "powieści"), ("poetry", "poezja"), ("drama", "dramat"),
+   488→            ("fairy tales", "baśnie"), ("reading", "czytanie"),
+   489→        ]),
+   490→        ("arts-culture-film-theatre", "Film & Theatre", "Film i teatr", [
+   491→            ("cinema", "kino"), ("acting", "aktorstwo"), ("theatre", "teatr"),
+   492→            ("animation", "animacja"),
+   493→        ]),
+   494→        ("arts-culture-architecture", "Architecture", "Architektura", [
+   495→            ("architectural styles", "style architektoniczne"),
+   496→            ("monuments", "zabytki"), ("interior design", "design wnętrz"),
+   497→        ]),
+   498→        ("arts-culture-media", "Media", "Media", [
+   499→            ("television", "telewizja"), ("radio", "radio"),
+   500→            ("press", "prasa"), ("journalism", "dziennikarstwo"),
+   501→        ]),
+   502→        ("arts-culture-events", "Cultural Events", "Wydarzenia kulturowe", [
+   503→            ("festivals", "festiwale"), ("museums", "muzea"),
+   504→            ("folklore events", "wydarzenia folklorystyczne"), ("awards", "nagrody"),
+   505→        ]),
+   506→    ]),
+   507→    # ------------------------------------------------------------------ 15
+   508→    ("sports-games", "Sports & Games", "Sport i gry", [
+   509→        ("sports-games-ball-sports", "Ball Sports", "Sporty z piłką", [
+   510→            ("football", "piłka nożna"), ("basketball", "koszykówka"),
+   511→            ("volleyball", "siatkówka"), ("tennis", "tenis"),
+   512→            ("baseball and cricket", "baseball i krykiet"), ("golf", "golf"),
+   513→        ]),
+   514→        ("sports-games-athletics", "Athletics", "Lekkoatletyka", [
+   515→            ("running", "bieganie"), ("jumping", "skoki"), ("throwing", "rzuty"),
+   516→            ("marathons", "maratony"),
+   517→        ]),
+   518→        ("sports-games-water-winter", "Water & Winter Sports", "Sporty wodne i zimowe", [
+   519→            ("swimming", "pływanie"), ("sailing", "żeglarstwo"),
+   520→            ("skiing", "narciarstwo"), ("snowboarding", "snowboard"),
+   521→            ("skating", "łyżwiarstwo"),
+   522→        ]),
+   523→        ("sports-games-combat-cycling", "Combat Sports & Cycling", "Sporty walki i kolarstwo", [
+   524→            ("boxing", "boks"), ("martial arts", "sztuki walki"),
+   525→            ("fencing", "szermierka"), ("cycling", "kolarstwo"),
+   526→        ]),
+   527→        ("sports-games-fitness", "Fitness & Training", "Fitness i trening", [
+   528→            ("gym", "siłownia"), ("yoga", "joga"), ("stretching", "rozciąganie"),
+   529→            ("workout", "trening"),
+   530→        ]),
+   531→        ("sports-games-board-card", "Board & Card Games", "Gry planszowe i karciane", [
+   532→            ("chess", "szachy"), ("card games", "gry karciane"),
+   533→            ("board games", "gry planszowe"), ("dice", "kości do gry"),
+   534→        ]),
+   535→        ("sports-games-video-games", "Video Games", "Gry wideo", [
+   536→            ("gaming genres", "gatunki gier"), ("consoles", "konsole"),
+   537→            ("esports", "e-sport"),
+   538→        ]),
+   539→        ("sports-games-competitions", "Competitions", "Zawody", [
+   540→            ("olympics", "igrzyska olimpijskie"), ("tournaments", "turnieje"),
+   541→            ("teams and coaching", "drużyny i trenerzy"), ("scores", "wyniki"),
+   542→        ]),
+   543→    ]),
+   544→    # ------------------------------------------------------------------ 16
+   545→    ("emotions-personality", "Emotions & Personality", "Emocje i osobowość", [
+   546→        ("emotions-personality-positive", "Positive Emotions", "Emocje pozytywne", [
+   547→            ("joy", "radość"), ("love feelings", "uczucie miłości"),
+   548→            ("hope", "nadzieja"), ("pride", "duma"), ("relief", "ulga"),
+   549→        ]),
+   550→        ("emotions-personality-negative", "Negative Emotions", "Emocje negatywne", [
+   551→            ("anger", "gniew"), ("fear", "strach"), ("sadness", "smutek"),
+   552→            ("disgust", "obrzydzenie"), ("envy", "zawiść"), ("shame", "wstyd"),
+   553→        ]),
+   554→        ("emotions-personality-complex", "Complex Emotions", "Emocje złożone", [
+   555→            ("jealousy", "zazdrość"), ("nostalgia", "nostalgia"),
+   556→            ("embarrassment", "zażenowanie"), ("guilt", "poczucie winy"),
+   557→            ("loneliness", "samotność"),
+   558→        ]),
+   559→        ("emotions-personality-states", "Mental States", "Stany psychiczne", [
+   560→            ("stress", "stres"), ("calm", "spokój"), ("boredom", "nuda"),
+   561→            ("excitement", "ekscytacja"), ("concentration", "koncentracja"),
+   562→        ]),
+   563→        ("emotions-personality-attitudes", "Attitudes", "Postawy", [
+   564→            ("optimism", "optymizm"), ("pessimism", "pesymizm"),
+   565→            ("patience", "cierpliwość"), ("ambition", "ambicja"), ("humility", "pokora"),
+   566→        ]),
+   567→        ("emotions-personality-coping", "Coping & Expression", "Radzenie sobie i wyrażanie", [
+   568→            ("comfort", "pocieszenie"), ("encouragement", "zachęta"),
+   569→            ("complaining", "narzekanie"), ("forgiveness", "wybaczenie"),
+   570→        ]),
+   571→    ]),
+   572→    # ------------------------------------------------------------------ 17
+   573→    ("communication-language", "Communication & Language", "Komunikacja i język", [
+   574→        ("communication-language-speech-acts", "Speech Acts", "Akty mowy", [
+   575→            ("greetings", "powitania"), ("apologies", "przeprosiny"),
+   576→            ("requests", "prośby"), ("invitations", "zaproszenia"),
+   577→            ("thanks", "podziękowania"), ("farewells", "pożegnania"),
+   578→            ("compliments", "komplementy"),
+   579→        ]),
+   580→        ("communication-language-conversation", "Conversation", "Rozmowa", [
+   581→            ("small talk", "rozmowy towarzyskie"), ("discussions", "dyskusje"),
+   582→            ("agreement and disagreement", "zgoda i niezgoda"),
+   583→            ("interruptions", "przerywanie"), ("silence", "cisza"),
+   584→        ]),
+   585→        ("communication-language-structure", "Language Structure", "Struktura języka", [
+   586→            ("words and meaning", "słowa i znaczenie"), ("sentences", "zdania"),
+   587→            ("sounds and letters", "dźwięki i litery"), ("punctuation", "interpunkcja"),
+   588→        ]),
+   589→        ("communication-language-writing", "Writing & Texts", "Pisanie i teksty", [
+   590→            ("letters", "listy"), ("essays", "eseje"),
+   591→            ("stories writing", "opowiadanie historii"),
+   592→            ("notes and messages", "notatki i wiadomości"), ("emails", "e-maile"),
+   593→        ]),
+   594→        ("communication-language-media-comm", "Communication Media", "Środki komunikacji", [
+   595→            ("telephone", "telefon"), ("postal", "pocztowy"),
+   596→            ("broadcasting", "nadawanie"), ("translation", "tłumaczenie"),
+   597→        ]),
+   598→        ("communication-language-rhetoric", "Rhetoric & Style", "Retoryka i styl", [
+   599→            ("persuasion", "perswazja"), ("jokes", "żarty"), ("sarcasm", "sarkazm"),
+   600→            ("politeness forms", "formy grzecznościowe"),
+   601→        ]),
+   602→    ]),
+   603→    # ------------------------------------------------------------------ 18
+   604→    ("time-numbers", "Time & Numbers", "Czas i liczby", [
+   605→        ("time-numbers-clock", "Clock Time", "Czas zegarowy", [
+   606→            ("hours and minutes", "godziny i minuty"), ("early and late", "wcześnie i późno"),
+   607→            ("schedules", "harmonogramy"), ("punctuality", "punktualność"),
+   608→        ]),
+   609→        ("time-numbers-days-months", "Days & Months", "Dni i miesiące", [
+   610→            ("weekdays", "dni robocze"), ("weekends", "weekendy"),
+   611→            ("months", "miesiące"), ("dates", "daty"),
+   612→        ]),
+   613→        ("time-numbers-calendar", "Calendar & Periods", "Kalendarium i okresy", [
+   614→            ("anniversaries", "rocznice"), ("deadlines", "terminy graniczne"),
+   615→            ("periods", "okresy"), ("holidays time", "urlopy i święta"),
+   616→        ]),
+   617→        ("time-numbers-quantity", "Quantity & Numbers", "Liczby i ilości", [
+   618→            ("counting", "liczenie"), ("large numbers", "duże liczby"),
+   619→            ("fractions", "ułamki"), ("percentages", "procenty"),
+   620→            ("approximations", "przybliżenia"),
+   621→        ]),
+   622→        ("time-numbers-measurement", "Measurement", "Miary", [
+   623→            ("length", "długość"), ("weight", "waga"), ("volume", "objętość"),
+   624→            ("temperature", "temperatura"), ("area", "powierzchnia"),
+   625→            ("speed measures", "miary prędkości"),
+   626→        ]),
+   627→        ("time-numbers-age-duration", "Age & Duration", "Wiek i trwanie", [
+   628→            ("age", "wiek"), ("duration", "czas trwania"),
+   629→            ("frequency", "częstotliwość"), ("past and future", "przeszłość i przyszłość"),
+   630→        ]),
+   631→    ]),
+   632→    # ------------------------------------------------------------------ 19
+   633→    ("law-politics", "Law & Politics", "Prawo i polityka", [
+   634→        ("law-politics-legal-system", "Legal System", "System prawny", [
+   635→            ("courts", "sądy"), ("judges and juries", "sędziowie i ławnicy"),
+   636→            ("lawyers", "prawnicy"), ("trials", "procesy"), ("evidence", "dowody"),
+   637→        ]),
+   638→        ("law-politics-crime", "Crime & Punishment", "Przestępstwa i kary", [
+   639→            ("crimes", "przestępstwa"), ("theft and robbery", "kradzież i rozbój"),
+   640→            ("violent crime", "przestępczość z użyciem przemocy"),
+   641→            ("fraud", "oszustwa"), ("penalties", "kary"), ("prison", "więzienie"),
+   642→        ]),
+   643→        ("law-politics-government", "Government", "Władze", [
+   644→            ("parliaments", "parlamenty"), ("presidents and prime ministers", "prezydenci i premierzy"),
+   645→            ("ministries", "ministerstwa"), ("elections", "wybory"), ("constitutions", "konstytucje"),
+   646→        ]),
+   647→        ("law-politics-policy", "Public Policy", "Polityka publiczna", [
+   648→            ("regulations", "przepisy"), ("welfare", "pomoc społeczna"),
+   649→            ("foreign policy", "polityka zagraniczna"),
+   650→        ]),
+   651→        ("law-politics-citizenship", "Citizenship", "Obywatelstwo", [
+   652→            ("rights", "prawa"), ("duties", "obowiązki"),
+   653→            ("identity documents", "dokumenty tożsamości"), ("migration", "migracja"),
+   654→        ]),
+   655→        ("law-politics-international", "International Relations", "Stosunki międzynarodowe", [
+   656→            ("treaties", "traktaty"), ("diplomacy", "dyplomacja"),
+   657→            ("war and peace", "wojna i pokój"), ("organizations", "organizacje"),
+   658→        ]),
+   659→    ]),
+   660→    # ------------------------------------------------------------------ 20
+   661→    ("industry-crafts", "Industry & Crafts", "Przemysł i rzemiosło", [
+   662→        ("industry-crafts-manufacturing", "Manufacturing", "Produkcja", [
+   663→            ("factories", "fabryki"), ("assembly", "montaż"),
+   664→            ("quality control", "kontrola jakości"), ("machinery", "maszyny"),
+   665→        ]),
+   666→        ("industry-crafts-materials", "Industrial Materials", "Materiały przemysłowe", [
+   667→            ("metals", "metale"), ("plastics", "tworzywa sztuczne"),
+   668→            ("textiles", "włókna i tkaniny"), ("glass and ceramics", "szkło i ceramika"),
+   669→            ("industrial chemicals", "chemikalia przemysłowe"),
+   670→        ]),
+   671→        ("industry-crafts-construction", "Construction", "Budownictwo", [
+   672→            ("building sites", "place budowy"), ("masonry", "murarstwo"),
+   673→            ("plumbing", "hydraulika"), ("electrics", "elektryka budowlana"),
+   674→            ("carpentry", "stolarstwo"),
+   675→        ]),
+   676→        ("industry-crafts-agriculture", "Agriculture", "Rolnictwo", [
+   677→            ("crop farming", "uprawa roli"), ("livestock farming", "chów zwierząt"),
+   678→            ("fisheries", "rybołówstwo"), ("forestry", "leśnictwo"),
+   679→        ]),
+   680→        ("industry-crafts-energy", "Energy", "Energia", [
+   681→            ("electricity production", "produkcja energii elektrycznej"),
+   682→            ("oil and gas", "ropa i gaz"), ("renewable energy", "energia odnawialna"),
+   683→            ("nuclear energy", "energia jądrowa"),
+   684→        ]),
+   685→        ("industry-crafts-logistics", "Logistics & Cargo", "Logistyka i transport towarów", [
+   686→            ("logistics", "logistyka"), ("shipping cargo", "przewozy towarowe"),
+   687→            ("warehousing", "magazynowanie"), ("delivery", "dostawy"),
+   688→        ]),
+   689→        ("industry-crafts-crafts-services", "Crafts & Services", "Rzemiosło i usługi", [
+   690→            ("tailoring crafts", "krawiectwo"), ("pottery", "garncarstwo"),
+   691→            ("jewelry making", "jubilerstwo"), ("repairs", "naprawy"),
+   692→        ]),
+   693→    ]),
+   694→    # ------------------------------------------------------------------ 21
+   695→    ("general", "General", "Ogólne", [
+   696→        ("general-core", "Core Vocabulary", "Słownictwo podstawowe", [
+   697→            ("general", "ogólne"), ("abstract ideas", "idee abstrakcyjne"),
+   698→            ("actions general", "czynności ogólne"), ("descriptions general", "opisy ogólne"),
+   699→            ("function words", "słowa funkcyjne"),
+   700→        ]),
+   701→    ]),
+   702→]
+   703→
+   704→# ---------------------------------------------------------------------------
+   705→# EXTRA_LEAVES — second authoring batch merged into existing subcategories
+   706→# (leaf slug = subcat slug + "-" + slugified name, as everywhere else).
+   707→# ---------------------------------------------------------------------------
+   708→
+   709→EXTRA_LEAVES: Dict[str, List[Tuple[str, str]]] = {
+   710→    "everyday-life-daily-routines": [("commuting", "dojazdy"), ("planning the day", "planowanie dnia"), ("waiting", "czekanie")],
+   711→    "everyday-life-personal-objects": [("contact lenses", "soczewki kontaktowe"), ("walking sticks", "laski"), ("watches straps", "paski do zegarków")],
+   712→    "everyday-life-shopping": [("opening hours", "godziny otwarcia"), ("complaints", "reklamacje"), ("shopping lists", "listy zakupowe"), ("haggling", "targowanie się")],
+   713→    "everyday-life-food-meals": [("barbecue", "grillowanie"), ("picnics", "pikniki"), ("food storage", "przechowywanie żywności"), ("school meals", "posiłki szkolne")],
+   714→    "everyday-life-weather-seasons": [("hail", "grad"), ("rainbow", "tęcza"), ("dew", "rosa"), ("climate zones", "strefy klimatyczne")],
+   715→    "everyday-life-clothing-fashion": [("fashion trends", "trendy w modzie"), ("buttons and zips", "guziki i zamki")],
+   716→    "everyday-life-celebrations": [("new year", "Nowy Rok"), ("halloween", "Halloween"), ("family reunions", "spotkania rodzinne"), ("carnival", "karnawał")],
+   717→    "people-society-family": [("adoption", "adopcja"), ("family trees", "drzewa genealogiczne"), ("twins", "bliźnięta")],
+   718→    "people-society-relationships": [("helping others", "pomoc innym"), ("betrayal", "zdrada"), ("gratitude", "wdzięczność")],
+   719→    "people-society-appearance": [("tattoos", "tatuaże"), ("makeup", "makijaż"), ("smiles", "uśmiechy")],
+   720→    "people-society-personality": [("laziness", "lenistwo"), ("creativity", "kreatywność"), ("wit", "dowcip")],
+   721→    "people-society-social-groups": [("volunteering", "wolontariat"), ("teamwork", "praca zespołowa")],
+   722→    "people-society-life-stages": [("funerals", "pogrzeby"), ("retirement", "przejście na emeryturę")],
+   723→    "people-society-customs": [("table manners", "savoir-vivre przy stole"), ("name days", "imieniny")],
+   724→    "food-drink-fruits": [("grapes", "winogrona"), ("figs and dates", "figi i daktyle"), ("olives", "oliwki")],
+   725→    "food-drink-vegetables": [("peppers", "papryka"), ("asparagus and artichokes", "szparagi i karczochy"), ("sprouts", "kiełki")],
+   726→    "food-drink-meat-fish": [("offal", "podroby"), ("meat cuts", "kroje mięsa")],
+   727→    "food-drink-dairy-eggs": [("egg dishes", "dania jajeczne")],
+   728→    "food-drink-grains-baking": [("sandwiches", "kanapki"), ("dumplings", "pierogi i kluski"), ("pancakes", "naleśniki")],
+   729→    "food-drink-sweets-snacks": [("desserts", "desery i puddingi")],
+   730→    "food-drink-beverages": [("smoothies", "koktajle"), ("hot chocolate", "gorąca czekolada"), ("cider", "cydr")],
+   731→    "food-drink-condiments": [("pickles", "ogórki kiszone"), ("leavening", "drożdże i proszek do pieczenia"), ("dressings", "dressingi")],
+   732→    "home-living-rooms": [("garage", "garaż"), ("laundry room", "pralnia domowa"), ("study room", "gabinet")],
+   733→    "home-living-furniture": [("mirrors", "lustra"), ("curtains and carpets", "zasłony i dywany"), ("coat racks", "wieszaki")],
+   734→    "home-living-appliances": [("small appliances", "drobne AGD"), ("sewing machines", "maszyny do szycia")],
+   735→    "home-living-tableware": [("trays", "tace"), ("bottles", "butelki"), ("napkins", "serwetki")],
+   736→    "home-living-cleaning": [("detergents", "detergenty"), ("laundry washing", "pranie")],
+   737→    "home-living-structure": [("fences and gates", "płoty i bramy"), ("insulation", "ocieplenie"), ("water wells", "studnie")],
+   738→    "home-living-tools": [("glues and tapes", "kleje i taśmy"), ("measuring tools", "narzędzia pomiarowe"), ("drills", "wiertarki")],
+   739→    "travel-transport-road-vehicles": [("taxis", "taksówki"), ("emergency vehicles", "pojazdy ratunkowe"), ("caravans", "przyczepy kempingowe")],
+   740→    "travel-transport-rail-air-water": [("harbours", "porty")],
+   741→    "travel-transport-planning": [("travel insurance", "ubezpieczenie podróżne"), ("travel guides", "przewodniki")],
+   742→    "travel-transport-directions": [("traffic jams", "korki"), ("milestones", "kamienie milowe")],
+   743→    "travel-transport-infrastructure": [("pedestrian crossings", "przejścia dla pieszych"), ("roundabouts", "ronda"), ("toll roads", "drogi płatne")],
+   744→    "travel-transport-tourism": [("guided tours", "wycieczki z przewodnikiem"), ("theme parks", "parki rozrywki"), ("hiking", "piesze wędrówki")],
+   745→    "work-business-white-collar": [("translators", "tłumacze"), ("psychologists", "psycholodzy")],
+   746→    "work-business-trades": [("electricians", "elektrycy"), ("plumbers", "hydraulicy"), ("butchers", "rzeźnicy")],
+   747→    "work-business-workplace": [("uniforms", "uniformy"), ("business trips", "podróże służbowe"), ("remote work", "praca zdalna")],
+   748→    "work-business-job-hunting": [("internships", "staże"), ("references", "referencje")],
+   749→    "work-business-company": [("board of directors", "zarząd"), ("franchises", "franczyzy")],
+   750→    "work-business-marketing": [("market research", "badania rynku"), ("pricing", "ustalanie cen")],
+   751→    "work-business-communication": [("email etiquette", "etykieta mailowa"), ("feedback", "informacje zwrotne")],
+   752→    "money-finance-payment": [("tips", "napiwki"), ("refunds", "zwroty pieniędzy"), ("installments", "raty")],
+   753→    "money-finance-banking": [("bank charges", "opłaty bankowe"), ("insurance policies", "polisy ubezpieczeniowe")],
+   754→    "money-finance-income-taxes": [("audits", "audyty"), ("minimum wage", "płaca minimalna")],
+   755→    "money-finance-spending": [("impulse buying", "zakupy pod wpływem impulsu"), ("donations", "darowizny")],
+   756→    "money-finance-investing": [("trading", "handel giełdowy"), ("dividends", "dywidendy")],
+   757→    "money-finance-currency": [("counterfeit money", "fałszywe pieniądze")],
+   758→    "education-learning-school": [("school trips", "wycieczki szkolne"), ("school clubs", "koła zainteresowań"), ("report cards", "świadectwa")],
+   759→    "education-learning-university": [("scholarships", "stypendia"), ("theses", "prace dyplomowe"), ("student unions", "samorządy studenckie")],
+   760→    "education-learning-studying": [("study groups", "grupy nauki"), ("flashcards", "fiszki")],
+   761→    "education-learning-teaching": [("parent meetings", "zebrania z rodzicami")],
+   762→    "education-learning-materials": [("calculators", "kalkulatory"), ("globes", "globusy")],
+   763→    "education-learning-languages": [("dictionaries", "słowniki"), ("language exams", "egzaminy językowe"), ("cognates", "słowa pokrewne")],
+   764→    "health-body-body-parts": [("muscles", "mięśnie"), ("blood", "krew"), ("throat and neck", "gardło i kark")],
+   765→    "health-body-illness": [("mental illness", "choroby psychiczne"), ("addictions", "uzależnienia"), ("obesity", "otyłość")],
+   766→    "health-body-symptoms": [("nausea", "nudności"), ("rash", "wysypka"), ("chills", "dreszcze")],
+   767→    "health-body-treatment": [("vaccination", "szczepienia"), ("dental care", "opieka dentystyczna")],
+   768→    "health-body-healthcare": [("ambulances", "karetki pogotowia"), ("nursing", "pielęgniarstwo"), ("elderly care", "opieka nad seniorami")],
+   769→    "health-body-lifestyle": [("quitting smoking", "rzucanie palenia"), ("meditation", "medytacja"), ("hydration", "nawodnienie")],
+   770→    "nature-environment-plants": [("cacti", "kaktusy"), ("houseplants", "rośliny doniczkowe"), ("weeds", "chwasty")],
+   771→    "nature-environment-landscapes": [("caves", "jaskinie"), ("waterfalls", "wodospady"), ("plateaus", "wyżyny")],
+   772→    "nature-environment-weather-phenomena": [("heatwaves", "fale upałów"), ("tornadoes", "tornada"), ("monsoons", "monsuny")],
+   773→    "nature-environment-ecology": [("national parks", "parki narodowe"), ("endangered species", "gatunki zagrożone"), ("eco products", "produkty ekologiczne")],
+   774→    "nature-environment-materials": [("amber", "bursztyn"), ("salt", "sól kamienna")],
+   775→    "nature-environment-universe": [("comets and asteroids", "komety i planetoidy"), ("satellites", "satelity")],
+   776→    "animals-pets": [("aquarium fish", "ryby akwariowe"), ("animal shelters", "schroniska dla zwierząt")],
+   777→    "animals-farm": [("donkeys and mules", "osły i muły"), ("livestock breeding", "hodowla zwierząt")],
+   778→    "animals-wild-mammals": [("bats", "nietoperze"), ("badgers and otters", "borsuki i wydry"), ("lynxes", "rysie"), ("elephants", "słonie")],
+   779→    "animals-birds": [("pigeons and crows", "gołębie i wrony"), ("penguins", "pingwiny"), ("woodpeckers", "dziecioły")],
+   780→    "animals-aquatic": [("octopuses and squids", "ośmiornice i kałamarnice"), ("jellyfish", "meduzy")],
+   781→    "animals-insects": [("grasshoppers", "koniki polne i świerszcze"), ("dragonflies", "ważki"), ("earthworms", "dżdżownice")],
+   782→    "animals-reptiles": [("crocodiles", "krokodyle"), ("chameleons", "kameleony")],
+   783→    "animals-body-behaviour": [("migration", "migracje zwierząt"), ("hibernation", "hibernacja")],
+   784→    "science-technology-biology": [("microbiology", "mikrobiologia"), ("ecology science", "ekologia naukowa"), ("photosynthesis", "fotosynteza")],
+   785→    "science-technology-chemistry": [("organic chemistry", "chemia organiczna"), ("periodic table", "układ okresowy"), ("gases", "gazy")],
+   786→    "science-technology-physics": [("acoustics", "akustyka"), ("nuclear physics", "fizyka jądrowa"), ("waves", "fale")],
+   787→    "science-technology-mathematics": [("logic", "logika"), ("graphs", "wykresy"), ("calculations", "obliczenia")],
+   788→    "science-technology-astronomy": [("eclipses", "zaćmienia"), ("space telescopes", "teleskopy kosmiczne")],
+   789→    "science-technology-engineering": [("robotics", "robotyka")],
+   790→    "science-technology-research": [("peer review", "recenzje naukowe")],
+   791→    "computing-internet-hardware": [("cables and ports", "kable i złącza"), ("wearables", "urządzenia noszone")],
+   792→    "computing-internet-software": [("settings", "ustawienia"), ("installing software", "instalowanie oprogramowania")],
+   793→    "computing-internet-web": [("streaming", "streaming"), ("cloud", "chmura obliczeniowa"), ("cookies", "pliki cookies")],
+   794→    "computing-internet-programming": [("testing", "testowanie oprogramowania"), ("version control", "kontrola wersji"), ("documentation", "dokumentacja kodu")],
+   795→    "computing-internet-security": [("encryption", "szyfrowanie"), ("secure payments", "bezpieczne płatności")],
+   796→    "computing-internet-online-communication": [("memes", "memes"), ("profiles", "avatary i profile")],
+   797→    "arts-culture-music": [("dancing", "taniec"), ("music lessons", "nauka gry"), ("orchestras", "orkiestry")],
+   798→    "arts-culture-visual-arts": [("printmaking", "grafika artystyczna"), ("collage", "kolaż")],
+   799→    "arts-culture-literature": [("comics", "komiksy"), ("biographies", "biografie"), ("book clubs", "kluby książki")],
+   800→    "arts-culture-film-theatre": [("documentaries", "filmy dokumentalne"), ("opera", "opera"), ("film festivals", "festiwale filmowe")],
+   801→    "arts-culture-architecture": [("modern buildings", "nowoczesne budynki")],
+   802→    "arts-culture-media": [("podcasts", "podcasty"), ("presenters", "prezenterzy")],
+   803→    "arts-culture-events": [("street art", "sztuka uliczna"), ("art auctions", "licytacje sztuki")],
+   804→    "sports-games-ball-sports": [("handball", "piłka ręczna"), ("table tennis", "tenis stołowy"), ("rugby", "rugby")],
+   805→    "sports-games-athletics": [("gymnastics", "gimnastyka"), ("triathlon", "triathlon")],
+   806→    "sports-games-water-winter": [("diving", "nurkowanie"), ("surfing", "surfing"), ("rowing", "wioślarstwo")],
+   807→    "sports-games-combat-cycling": [("wrestling", "zapasy"), ("motorsport", "sporty motorowe")],
+   808→    "sports-games-fitness": [("pilates", "pilates"), ("personal training", "trening personalny"), ("home workouts", "ćwiczenia domowe")],
+   809→    "sports-games-board-card": [("billiards", "bilard"), ("darts", "rzutki"), ("puzzle", "puzzle")],
+   810→    "sports-games-video-games": [("mobile games", "gry mobilne")],
+   811→    "sports-games-competitions": [("medals", "medale"), ("referees", "sędziowie sportowi"), ("fans", "kibice")],
+   812→    "emotions-personality-positive": [("enthusiasm", "entuzjazm"), ("satisfaction", "satysfakcja"), ("affection", "czułość")],
+   813→    "emotions-personality-negative": [("frustration", "frustracja"), ("anxiety", "lęk i niepokój"), ("irritation", "irytacja")],
+   814→    "emotions-personality-complex": [("awe", "zachwyt"), ("sympathy", "współczucie")],
+   815→    "emotions-personality-states": [("motivation", "motywacja"), ("confidence", "pewność siebie"), ("inspiration", "inspiracja")],
+   816→    "emotions-personality-attitudes": [("modesty", "skromność"), ("determination", "determinacja"), ("self-discipline", "samodyscyplina")],
+   817→    "emotions-personality-coping": [("letting go", "odpuszczanie")],
+   818→    "communication-language-speech-acts": [("advice", "porady"), ("warnings", "ostrzeżenia"), ("orders", "rozkazy i polecenia")],
+   819→    "communication-language-conversation": [("storytelling", "opowiadanie historii"), ("active listening", "aktywne słuchanie")],
+   820→    "communication-language-structure": [("idioms", "idiomy"), ("etymology", "etymologia")],
+   821→    "communication-language-writing": [("creative writing", "pisanie kreatywne"), ("diaries", "dzienniki"), ("reviews", "recenzje")],
+   822→    "communication-language-media-comm": [("sign language", "język migowy")],
+   823→    "communication-language-rhetoric": [("public speaking", "wystąpienia publiczne"), ("humor", "humor")],
+   824→    "time-numbers-clock": [("time zones", "strefy czasowe"), ("measuring time", "odmierzanie czasu")],
+   825→    "time-numbers-days-months": [("years and decades", "lata i dekady"), ("parts of the day", "pory dnia")],
+   826→    "time-numbers-calendar": [("historical dates", "daty historyczne")],
+   827→    "time-numbers-quantity": [("amounts", "ilości"), ("sets", "pary i zestawy")],
+   828→    "time-numbers-measurement": [("cooking measures", "miary kuchenne")],
+   829→    "time-numbers-age-duration": [("temporary", "czasowe i stałe"), ("eternity", "wieczność")],
+   830→    "law-politics-legal-system": [("property law", "prawo własności"), ("contract law", "umowy prawne")],
+   831→    "law-politics-crime": [("cybercrime", "przestępczość komputerowa"), ("smuggling", "przemyt"), ("vandalism", "wandalizm")],
+   832→    "law-politics-government": [("local government", "samorząd lokalny"), ("political parties", "partie polityczne"), ("referendums", "referenda")],
+   833→    "law-politics-policy": [("education policy", "polityka edukacyjna")],
+   834→    "law-politics-citizenship": [("refugees", "uchodźcy"), ("civil registries", "urzędy stanu cywilnego")],
+   835→    "industry-crafts-manufacturing": [("3d printing", "drukowanie 3D"), ("automation", "automatyzacja"), ("industrial robots", "roboty przemysłowe")],
+   836→    "industry-crafts-materials": [("rubber", "guma"), ("paper industry", "przemysł papierniczy"), ("leather industry", "przemysł skórzany")],
+   837→    "industry-crafts-construction": [("demolition", "rozbiórki"), ("decorating", "malowanie i wykańczanie"), ("concrete", "beton")],
+   838→    "industry-crafts-agriculture": [("beekeeping", "pszczelarstwo"), ("greenhouses", "szklarnie"), ("tractors", "ciągniki")],
+   839→    "industry-crafts-energy": [("hydro power", "energia wodna"), ("coal mining", "górnictwo węgla"), ("wind farms", "farmy wiatrowe")],
+   840→    "industry-crafts-logistics": [("postal services", "usługi pocztowe")],
+   841→    "industry-crafts-crafts-services": [("blacksmithing", "kowalstwo"), ("weaving", "plecionkarstwo")],
+   842→    "general-core": [("colours", "kolory"), ("shapes", "kształty"), ("sizes", "rozmiary"), ("materials general", "materiały"),
+   843→                     ("senses", "zmysły"), ("sounds general", "dźwięki"), ("positions and directions", "położenia i kierunki"),
+   844→                     ("opposites", "przeciwieństwa"), ("collocations", "kolokacje"), ("proverbs", "przysłowia")],
+   845→}
+   846→
+   847→
+   848→def _slugify(text: str) -> str:
+   849→    s = text.strip().lower()
+   850→    s = re.sub(r"[^a-z0-9]+", "-", s)
+   851→    return s.strip("-")
+   852→
+   853→
+   854→def _build() -> Tuple[List[dict], Dict[str, dict]]:
+   855→    """Build flat node list + lookup dicts (all three levels)."""
+   856→    # merge the extra batch first (validate keys!)
+   857→    sub_slugs = {s[0] for _d, _e, _p, subs in TAXONOMY for s in subs}
+   858→    unknown = set(EXTRA_LEAVES) - sub_slugs
+   859→    if unknown:
+   860→        raise ValueError(f"EXTRA_LEAVES reference unknown subcategories: {sorted(unknown)}")
+   861→    merged: Dict[str, List[Tuple[str, str]]] = {}
+   862→    for _d, _e, _p, subs in TAXONOMY:
+   863→        for s_slug, _s_en, _s_pl, leaves in subs:
+   864→            merged[s_slug] = list(leaves) + EXTRA_LEAVES.get(s_slug, [])
+   865→
+   866→    flat: List[dict] = []
+   867→    by_slug: Dict[str, dict] = {}
+   868→    for d_slug, d_en, d_pl, subcats in TAXONOMY:
+   869→        d_node = {"slug": d_slug, "nameEn": d_en, "namePl": d_pl, "level": 1,
+   870→                  "parentSlug": None}
+   871→        flat.append(d_node)
+   872→        by_slug[d_slug] = d_node
+   873→        for s_slug, s_en, s_pl, _leaves in subcats:
+   874→            s_node = {"slug": s_slug, "nameEn": s_en, "namePl": s_pl, "level": 2,
+   875→                      "parentSlug": d_slug}
+   876→            flat.append(s_node)
+   877→            by_slug[s_slug] = s_node
+   878→            for leaf_en, leaf_pl in merged[s_slug]:
+   879→                l_slug = f"{s_slug}-{_slugify(leaf_en)}"
+   880→                if l_slug in by_slug:
+   881→                    raise ValueError(f"duplicate leaf slug: {l_slug}")
+   882→                l_node = {"slug": l_slug, "nameEn": leaf_en, "namePl": leaf_pl,
+   883→                          "level": 3, "parentSlug": s_slug}
+   884→                flat.append(l_node)
+   885→                by_slug[l_slug] = l_node
+   886→    return flat, by_slug
+   887→
+   888→
+   889→NODES, NODES_BY_SLUG = _build()
+   890→LEAF_SLUGS: List[str] = sorted(n["slug"] for n in NODES if n["level"] == 3)
+   891→GENERAL_LEAF = "general-core-general"
+   892→DOMAIN_SLUGS: List[str] = sorted(n["slug"] for n in NODES if n["level"] == 1)
+   893→
+   894→# ---------------------------------------------------------------------------
+   895→# LEAF_KEYWORDS — explicit classifier patterns per leaf.
+   896→# Patterns are matched case-insensitively with word-start boundary against
+   897→# "lemma + definition + translations".  Polish stems are included deliberately:
+   898→# FreeDict senses usually have no English definition, so Polish translations
+   899→# are the strongest signal.  Leaves not listed here fall back to auto-derived
+   900→# patterns from their English name (see keywords_for_leaf).
+   901→# ---------------------------------------------------------------------------
+   902→
+   903→LEAF_KEYWORDS: Dict[str, List[str]] = {
+   904→    # everyday-life
+   905→    "everyday-life-daily-routines-waking-up": ["wake up", "wake", "alarm", "get up", "budz"],
+   906→    "everyday-life-daily-routines-sleeping": ["sleep", "nap", "dream", "snore", "asleep", "sn", "spać", "drzem"],
+   907→    "everyday-life-daily-routines-hygiene": ["wash", "shower", "brush", "bathe", "toilet", "soap", "myć", "kąp"],
+   908→    "everyday-life-daily-routines-getting-dressed": ["dress", "wear", "put on", "clothe", "zip"],
+   909→    "everyday-life-daily-routines-housework": ["chores", "vacuum", "laundry", "iron", "tidy", "sprząt", "prasow"],
+   910→    "everyday-life-daily-routines-errands": ["errand", "post office", "pick up", "drop off"],
+   911→    "everyday-life-daily-routines-free-time": ["leisure", "hobby", "spare time", "wolny czas"],
+   912→    "everyday-life-daily-routines-rest": ["rest", "relax", "lounge", "odpoczy"],
+   913→    "everyday-life-personal-objects-wallets-and-purses": ["wallet", "purse", "portfe"],
+   914→    "everyday-life-personal-objects-keys": ["key", "klucz"],
+   915→    "everyday-life-personal-objects-glasses": ["spectacles", "glasses", "okular"],
+   916→    "everyday-life-personal-objects-watches": ["wristwatch", "watch", "zegare"],
+   917→    "everyday-life-personal-objects-phones": ["phone", "smartphone", "dial", "telefon"],
+   918→    "everyday-life-personal-objects-bags-and-backpacks": ["bag", "backpack", "handbag", "satchel", "torb", "plecak"],
+   919→    "everyday-life-personal-objects-umbrellas": ["umbrella", "parasol"],
+   920→    "everyday-life-personal-objects-cosmetics": ["lipstick", "makeup", "perfume", "cosmetic", "deodorant", "szampon", "kosmet"],
+   921→    "everyday-life-shopping-shops": ["shop", "store", "boutique", "kiosk", "sklep"],
+   922→    "everyday-life-shopping-paying": ["pay", "checkout", "receipt", "cashier", "płaci", "płatno"],
+   923→    "everyday-life-shopping-prices": ["price", "cost", "expensive", "cheap", "cen"],
+   924→    "everyday-life-shopping-groceries": ["groceries", "grocer", "spożyw"],
+   925→    "everyday-life-shopping-markets": ["market", "flea market", "bazaar", "targ", "bazar"],
+   926→    "everyday-life-shopping-discounts": ["discount", "sale", "bargain", "coupon", "rabat", "zniżk"],
+   927→    "everyday-life-food-meals-breakfast": ["breakfast", "śniadani"],
+   928→    "everyday-life-food-meals-lunch": ["lunch", "obiad"],
+   929→    "everyday-life-food-meals-dinner": ["dinner", "supper", "kolac"],
+   930→    "everyday-life-food-meals-snacks": ["snack", "przekąsk"],
+   931→    "everyday-life-food-meals-dining-out": ["restaurant", "cafe", "menu", "waiter", "restaurac"],
+   932→    "everyday-life-food-meals-cooking": ["cook", "boil", "fry", "roast", "stir", "simmer", "gotow"],
+   933→    "everyday-life-food-meals-baking": ["bake", "oven", "dough", "knead", "piecz"],
+   934→    "everyday-life-weather-seasons-sun-and-heat": ["sun", "shine", "heat", "hot", "słoń", "upał"],
+   935→    "everyday-life-weather-seasons-rain": ["rain", "drizzle", "downpour", "wet", "deszcz", "mokr"],
+   936→    "everyday-life-weather-seasons-snow-and-ice": ["snow", "ice", "frost", "sleet", "śnie", "lód", "lodow"],
+   937→    "everyday-life-weather-seasons-wind-and-storms": ["wind", "storm", "thunder", "lightning", "gale", "wiatr", "burz", "grzmot"],
+   938→    "everyday-life-weather-seasons-clouds-and-fog": ["cloud", "fog", "mist", "overcast", "chmur", "mgł"],
+   939→    "everyday-life-weather-seasons-spring": ["spring", "wiosn"],
+   940→    "everyday-life-weather-seasons-summer": ["summer", "lato", "letni"],
+   941→    "everyday-life-weather-seasons-autumn": ["autumn", "fall", "jesie"],
+   942→    "everyday-life-weather-seasons-winter": ["winter", "zim"],
+   943→    "everyday-life-clothing-fashion-tops": ["shirt", "blouse", "t-shirt", "sweater", "jumper", "top", "koszul"],
+   944→    "everyday-life-clothing-fashion-bottoms": ["trousers", "pants", "skirt", "jeans", "shorts", "spodni", "spódn"],
+   945→    "everyday-life-clothing-fashion-outerwear": ["coat", "jacket", "raincoat", "cloak", "płaszcz", "kurtk"],
+   946→    "everyday-life-clothing-fashion-footwear": ["shoe", "boot", "sandal", "slipper", "but"],
+   947→    "everyday-life-clothing-fashion-accessories": ["scarf", "belt", "glove", "hat", "cap", "tie", "szal", "czapk", "rękawi"],
+   948→    "everyday-life-clothing-fashion-fabrics": ["cotton", "wool", "silk", "linen", "fabric", "denim", "leather", "bawełn", "wełn", "jedwab"],
+   949→    "everyday-life-clothing-fashion-jewelry": ["ring", "necklace", "bracelet", "earring", "jewel", "gem", "diamond", "biżuter", "pierścio"],
+   950→    "everyday-life-celebrations-birthdays": ["birthday", "urodzin"],
+   951→    "everyday-life-celebrations-weddings": ["wedding", "bride", "groom", "marry", "ślub", "wesele", "pani młoda"],
+   952→    "everyday-life-celebrations-christmas": ["christmas", "xmas", "santa", "wigili", "bożego narodzenia"],
+   953→    "everyday-life-celebrations-easter": ["easter", "wielkanoc"],
+   954→    "everyday-life-celebrations-parties": ["party", "celebrate", "celebration", "bal", "impr", "świętow"],
+   955→    "everyday-life-celebrations-gifts": ["gift", "present", "prezent"],
+   956→    # people-society
+   957→    "people-society-family-parents": ["mother", "father", "mom", "dad", "parent", "matka", "ojciec", "rodzic"],
+   958→    "people-society-family-siblings": ["brother", "sister", "sibling", "brat", "siostr"],
+   959→    "people-society-family-grandparents": ["grandmother", "grandfather", "grandma", "grandpa", "babcia", "dziadk"],
+   960→    "people-society-family-marriage": ["husband", "wife", "spouse", "marriage", "mąż", "żon", "małżon"],
+   961→    "people-society-family-children": ["child", "kid", "son", "daughter", "baby", "toddler", "dzieck", "syn", "córk"],
+   962→    "people-society-family-relatives": ["aunt", "uncle", "nephew", "niece", "cousin", "relative", "ciotk", "wuj", "kuzyn", "krewn"],
+   963→    "people-society-relationships-friendship": ["friend", "buddy", "companion", "przyjaci", "koleg"],
+   964→    "people-society-relationships-love": ["love", "romance", "kiss", "hug", "miło", "całus", "pocałunek"],
+   965→    "people-society-relationships-conflict": ["quarrel", "argue", "argument", "fight", "dispute", "kłótn", "kłóci", "spór"],
+   966→    "people-society-relationships-trust": ["trust", "believe", "rely", "zaufan"],
+   967→    "people-society-appearance-face": ["face", "cheek", "chin", "forehead", "eyebrow", "twarz", "policzk", "brod"],
+   968→    "people-society-appearance-hair": ["hair", "braid", "curl", "bald", "włos", "kołtun"],
+   969→    "people-society-appearance-body-shape": ["slim", "fat", "thin", "plump", "figure", "chud", "grub", "tłust", "sylwetk"],
+   970→    "people-society-appearance-skin": ["skin", "freckle", "wrinkle", "complexion", "skór", "zmarszczk"],
+   971→    "people-society-appearance-beauty": ["beautiful", "pretty", "handsome", "ugly", "beautifulness", "piękn", "brzydk"],
+   972→    "people-society-personality-kindness": ["kind", "gentle", "caring", "łagodn", "życzliw"],
+   973→    "people-society-personality-honesty": ["honest", "sincere", "truthful", "fair", "uczciw", "szcer"],
+   974→    "people-society-personality-courage": ["brave", "courage", "bold", "odważ", "dziel"],
+   975→    "people-society-personality-stubbornness": ["stubborn", "upart"],
+   976→    "people-society-personality-cheerfulness": ["cheerful", "merry", "jolly", "wesoł", "wesół"],
+   977→    "people-society-personality-shyness": ["shy", "timid", "bashful", "nieśmiał", "wstydliw"],
+   978→    "people-society-personality-generosity": ["generous", "hojny", "szczodr"],
+   979→    "people-society-social-groups-community": ["community", "society", "społecze", "społeczn"],
+   980→    "people-society-social-groups-neighbours": ["neighbour", "neighbor", "sąsiad"],
+   981→    "people-society-social-groups-crowds": ["crowd", "mob", "tłum"],
+   982→    "people-society-life-stages-birth": ["born", "birth", "narodzin", "urodz"],
+   983→    "people-society-life-stages-childhood": ["childhood", "dzieciństw"],
+   984→    "people-society-life-stages-adolescence": ["teenager", "adolescent", "youth", "nastolatek", "młodzie"],
+   985→    "people-society-life-stages-old-age": ["elderly", "old", "aged", "senior", "star", "stary"],
+   986→    "people-society-life-stages-death": ["death", "die", "dead", "funeral", "grave", "śmier", "umrze", "pogrzeb", "grób"],
+   987→    # food-drink
+   988→    "food-drink-fruits-apples-and-pears": ["apple", "pear", "jabłk", "gruszk"],
+   989→    "food-drink-fruits-citrus": ["orange", "lemon", "lime", "grapefruit", "citrus", "pomarańcz", "cytryn", "grejpfrut"],
+   990→    "food-drink-fruits-berries": ["berry", "strawberry", "raspberry", "blueberry", "currant", "malin", "truskawk", "jagod", "porzeczk"],
+   991→    "food-drink-fruits-stone-fruits": ["peach", "plum", "cherry", "apricot", "brzoskwi", "śliwk", "wiśni", "czereśn"],
+   992→    "food-drink-fruits-tropical-fruits": ["banana", "mango", "pineapple", "kiwi", "pomegranate", "banan", "ananas", "mango"],
+   993→    "food-drink-fruits-melons": ["melon", "watermelon", "arbuz", "melon"],
+   994→    "food-drink-fruits-dried-fruits": ["raisin", "dried", "prune", "susz"],
+   995→    "food-drink-vegetables-root-vegetables": ["carrot", "potato", "beet", "radish", "turnip", "marchew", "ziemniak", "kartofl", "burak"],
+   996→    "food-drink-vegetables-leafy-vegetables": ["lettuce", "cabbage", "spinach", "kale", "sałat", "kapust", "szpinak"],
+   997→    "food-drink-vegetables-alliums": ["onion", "garlic", "leek", "chive", "cebul", "czosnek", "por"],
+   998→    "food-drink-vegetables-legumes": ["bean", "pea", "lentil", "chickpea", "fasol", "groch", "soczewic"],
+   999→    "food-drink-vegetables-squash": ["pumpkin", "squash", "zucchini", "cucumber", "dyni", "cukini", "ogórk", "ogórek"],
+  1000→    "food-drink-vegetables-mushrooms": ["mushroom", "fungus", "grzyb"],
+  1001→    "food-drink-vegetables-herbs": ["parsley", "dill", "basil", "mint", "herb", "pietrusz", "koper", "bazyl", "mięt"],
+  1002→    "food-drink-meat-fish-poultry": ["chicken", "turkey", "duck", "goose", "kurczak", "indyk", "kacz", "gęs"],
+  1003→    "food-drink-meat-fish-beef": ["beef", "veal", "wołow", "cielęc"],
+  1004→    "food-drink-meat-fish-pork": ["pork", "ham", "bacon", "wieprz", "szynk", "bekon"],
+  1005→    "food-drink-meat-fish-lamb-and-game": ["lamb", "mutton", "venison", "game", "jagnię", "baranin", "dziczyzn"],
+  1006→    "food-drink-meat-fish-fish": ["fish", "salmon", "tuna", "cod", "herring", "trout", "carp", "ryb", "łoso", "śledź", "pstrąg", "karp"],
+  1007→    "food-drink-meat-fish-seafood": ["shrimp", "prawn", "lobster", "crab", "oyster", "mussel", "calamari", "krewetk", "homar", "krab", "ostryg"],
+  1008→    "food-drink-meat-fish-cured-meats": ["sausage", "salami", "kielbasa", " kiełbas"],
+  1009→    "food-drink-dairy-eggs-milk": ["milk", "mleko", "mleczn"],
+  1010→    "food-drink-dairy-eggs-cheese": ["cheese", "ser"],
+  1011→    "food-drink-dairy-eggs-yoghurt": ["yogurt", "yoghurt", "kefir", "jogurt"],
+  1012→    "food-drink-dairy-eggs-butter-and-cream": ["butter", "cream", "masło", "śmietan"],
+  1013→    "food-drink-dairy-eggs-eggs": ["egg", "jajo", "jajk", "omlet"],
+  1014→    "food-drink-grains-baking-bread": ["bread", "roll", "bun", "loaf", "toast", "chleb", "bułk", "kromk"],
+  1015→    "food-drink-grains-baking-cakes": ["cake", "gateau", "torte", "ciast", "tort"],
+  1016→    "food-drink-grains-baking-pasta": ["pasta", "noodle", "spaghetti", "macaroni", "makaron"],
+  1017→    "food-drink-grains-baking-rice-and-cereals": ["rice", "oat", "barley", "buckwheat", "muesli", "ryż", "owsian", "gryczan", "kasza"],
+  1018→    "food-drink-grains-baking-flour": ["flour", "mąk"],
+  1019→    "food-drink-grains-baking-cookies": ["cookie", "biscuit", "cracker", "ciasteczk"],
+  1020→    "food-drink-sweets-snacks-chocolate": ["chocolate", "cocoa", "czekolad", "kakao"],
+  1021→    "food-drink-sweets-snacks-candy": ["candy", "sweet", "lollipop", "caramel", "cukierk", "lizak", "karmel"],
+  1022→    "food-drink-sweets-snacks-ice-cream": ["ice cream", "lody", "lodziar"],
+  1023→    "food-drink-sweets-snacks-nuts": ["nut", "almond", "walnut", "hazelnut", "peanut", "cashew", "orzech"],
+  1024→    "food-drink-sweets-snacks-jam-and-honey": ["jam", "marmalade", "honey", "dżem", "marmolad", "miód", "miodow"],
+  1025→    "food-drink-beverages-water": ["water", "woda", "wodny"],
+  1026→    "food-drink-beverages-coffee": ["coffee", "espresso", "kawa", "kawiarn"],
+  1027→    "food-drink-beverages-tea": ["tea", "herbat"],
+  1028→    "food-drink-beverages-juice": ["juice", "sok"],
+  1029→    "food-drink-beverages-soft-drinks": ["lemonade", "soda", "cola", "fizzy", "napój gazowany", "oranżad"],
+  1030→    "food-drink-beverages-beer": ["beer", "ale", "lager", "piwo", "browar"],
+  1031→    "food-drink-beverages-wine": ["wine", "champagne", "wino", "szampan", "winogr"],
+  1032→    "food-drink-beverages-spirits": ["vodka", "whisky", "rum", "gin", "brandy", "wódk", "likier"],
+  1033→    "food-drink-condiments-salt-and-pepper": ["salt", "pepper", "sól", "pieprz"],
+  1034→    "food-drink-condiments-spices": ["spice", "cinnamon", "ginger", "paprika", "cumin", "przypraw", "cynamon", "imbir"],
+  1035→    "food-drink-condiments-sauces": ["sauce", "gravy", "ketchup", "mayonnaise", "mustard", "sos", "musztard", "majonez"],
+  1036→    "food-drink-condiments-oils": ["oil", "olej", "oliw"],
+  1037→    "food-drink-condiments-sugar": ["sugar", "cukier"],
+  1038→    # home-living
+  1039→    "home-living-rooms-kitchen": ["kitchen", "kuchenn", "kuchni"],
+  1040→    "home-living-rooms-bathroom": ["bathroom", "bath", "shower room", "łazienk", "wanna"],
+  1041→    "home-living-rooms-bedroom": ["bedroom", "sypial"],
+  1042→    "home-living-rooms-living-room": ["living room", "lounge", "salon", "pokój"],
+  1043→    "home-living-rooms-garden-and-balcony": ["garden", "balcony", "terrace", "lawn", "ogród", "ogrodow", "balkon", "taras"],
+  1044→    "home-living-rooms-attic-and-basement": ["attic", "loft", "basement", "cellar", "strych", "poddasz", "piwnic"],
+  1045→    "home-living-furniture-seating": ["chair", "armchair", "sofa", "couch", "stool", "bench", "krzesł", "fotel", "kanap", "sof", "taboret"],
+  1046→    "home-living-furniture-tables": ["table", "desk", "stół", "biurk"],
+  1047→    "home-living-furniture-beds": ["bed", "bunk", "crib", "cradle", "łóżk", "kołys"],
+  1048→    "home-living-furniture-storage-furniture": ["wardrobe", "cupboard", "shelf", "drawer", "dresser", "szaf", "półk", "szuflad", "komod"],
+  1049→    "home-living-appliances-laundry-appliances": ["washing machine", "dryer", "iron", "pralk", "pras"],
+  1050→    "home-living-appliances-kitchen-appliances": ["fridge", "refrigerator", "freezer", "microwave", "kettle", "toaster", "blender", "lodówk", "zamraża", "czajnik", "toster"],
+  1051→    "home-living-appliances-cleaning-devices": ["vacuum cleaner", "mop", "broom", "odkurz"],
+  1052→    "home-living-appliances-heating-and-cooling": ["heater", "radiator", "air conditioning", "fan", "kotel", "grzejnik"],
+  1053→    "home-living-tableware-dishes": ["plate", "bowl", "dish", "saucer", "talerz", "misk"],
+  1054→    "home-living-tableware-glasses-and-cups": ["glass", "cup", "mug", "szklank", "kubk"],
+  1055→    "home-living-tableware-cutlery": ["fork", "knife", "spoon", "cutlery", "widelec", "nóż", "łyżk"],
+  1056→    "home-living-tableware-pots-and-pans": ["pot", "pan", "saucepan", "wok", "garnek", "pateln", "rondel"],
+  1057→    "home-living-tableware-containers": ["container", "jar", "box", "flask", "słoik", "puszk"],
+  1058→    "home-living-cleaning-waste": ["rubbish", "garbage", "trash", "waste", "bin", "śmie", "odpad"],
+  1059→    "home-living-structure-doors-and-windows": ["door", "window", "gate", "drzwi", "okno", "bram"],
+  1060→    "home-living-structure-roof": ["roof", "chimney", "gutter", "dach", "komin"],
+  1061→    "home-living-structure-stairs": ["stairs", "staircase", "ladder", "schod", "drabin"],
+  1062→    "home-living-structure-fireplace": ["fireplace", "hearth", "kominek"],
+  1063→    "home-living-tools-hand-tools": ["hammer", "screwdriver", "saw", "wrench", "spanner", "pliers", "młot", "śrubokręt", "pił", "klucz płaski"],
+  1064→    "home-living-tools-fasteners": ["nail", "screw", "bolt", "nut", "gwoźdź", "gwóźdź", "śrub"],
+  1065→    "home-living-tools-paints": ["paint", "varnish", "brush", "farb", "lakier"],
+  1066→    # travel-transport
+  1067→    "travel-transport-road-vehicles-cars": ["car", "automobile", "saloon", "hatchback", "samochód", "aut"],
+  1068→    "travel-transport-road-vehicles-bicycles": ["bicycle", "bike", "cycle", "rower"],
+  1069→    "travel-transport-road-vehicles-motorcycles": ["motorcycle", "motorbike", "scooter", "motocykl", "motor"],
+  1070→    "travel-transport-road-vehicles-trucks-and-vans": ["truck", "lorry", "van", "ciężarówk", "bus"],
+  1071→    "travel-transport-road-vehicles-buses": ["bus", "coach", "autobus"],
+  1072→    "travel-transport-rail-air-water-trains": ["train", "railway", "tram", "subway", "underground", "metro", "pociąg", "kolej", "tramwaj"],
+  1073→    "travel-transport-rail-air-water-planes": ["plane", "aircraft", "airplane", "jet", "flight", "samolot", "lot"],
+  1074→    "travel-transport-rail-air-water-ships-and-boats": ["ship", "boat", "yacht", "ferry", "canoe", "statek", "łódk", "łodź", "jacht", "prom"],
+  1075→    "travel-transport-rail-air-water-airports": ["airport", "terminal", "lotnisk"],
+  1076→    "travel-transport-rail-air-water-stations": ["station", "platform", "dworc", "stacyj", "peron"],
+  1077→    "travel-transport-planning-tickets": ["ticket", "fare", "bilet"],
+  1078→    "travel-transport-planning-luggage": ["luggage", "suitcase", "baggage", "backpack", "bagaż", "walizk"],
+  1079→    "travel-transport-planning-accommodation": ["hotel", "hostel", "motel", "guesthouse", "hotel", "nocleg", "kwater"],
+  1080→    "travel-transport-planning-bookings": ["book", "reserve", "reservation", "rezerwac"],
+  1081→    "travel-transport-planning-passports-and-visas": ["passport", "visa", "paszport", "wiz"],
+  1082→    "travel-transport-planning-maps": ["map", "atlas", "map", "atlas"],
+  1083→    "travel-transport-directions-turning": ["turn", "left", "right", "corner", "skrę"],
+  1084→    "travel-transport-directions-distance": ["distance", "far", "near", "mile", "kilometre", "odległ"],
+  1085→    "travel-transport-directions-speed": ["speed", "fast", "slow", "prędko", "szybk"],
+  1086→    "travel-transport-infrastructure-roads": ["road", "street", "highway", "motorway", "lane", "drog", "ulic", "autostrad", "szos"],
+  1087→    "travel-transport-infrastructure-bridges-and-tunnels": ["bridge", "tunnel", "most", "tunel"],
+  1088→    "travel-transport-infrastructure-traffic-signs": ["sign", "traffic light", "crossroad", "znak", "skrzyżowani"],
+  1089→    "travel-transport-infrastructure-fuel-stations": ["petrol", "gas station", "fuel", "diesel", "benzyn", "stacja paliw", "paliw"],
+  1090→    "travel-transport-tourism-sightseeing": ["sightseeing", "tourist", "landmark", "zwiedz", "turyst"],
+  1091→    "travel-transport-tourism-beaches": ["beach", "seaside", "coast", "plaż", "wybrzeż"],
+  1092→    "travel-transport-tourism-camping": ["camp", "tent", "kempin", "namiot"],
+  1093→    "travel-transport-tourism-souvenirs": ["souvenir", "pamiątk"],
+  1094→    # work-business
+  1095→    "work-business-white-collar-management": ["manager", "director", "supervisor", "executive", "boss", "kierownik", "dyrektor", "szef"],
+  1096→    "work-business-white-collar-office-staff": ["clerk", "secretary", "assistant", "receptionist", "urzędnik", "sekretar"],
+  1097→    "work-business-white-collar-engineering-professions": ["engineer", "architect", "surveyor", "inżynier", "architekt"],
+  1098→    "work-business-white-collar-law-professions": ["lawyer", "solicitor", "barrister", "attorney", "notary", "adwokat", "prawnik", "notari"],
+  1099→    "work-business-white-collar-medicine-professions": ["doctor", "physician", "surgeon", "dentist", "vet", "lekarz", "chirurg", "dentyst", "weterynarz"],
+  1100→    "work-business-white-collar-teaching-professions": ["teacher", "tutor", "lecturer", "professor", "nauczyciel", "wykładowc", "profesor"],
+  1101→    "work-business-white-collar-media-professions": ["journalist", "reporter", "editor", "photographer", "dziennikarz", "reporter", "fotograf"],
+  1102→    "work-business-trades-construction-trades": ["builder", "bricklayer", "roofer", "murarz", "budowlan"],
+  1103→    "work-business-trades-mechanics": ["mechanic", "fitter", "mechanik"],
+  1104→    "work-business-trades-tailors": ["tailor", "seamstress", "krawiec", "krawiect"],
+  1105→    "work-business-trades-chefs": ["chef", "cook", "kucharz"],
+  1106→    "work-business-trades-hairdressers": ["hairdresser", "barber", "fryzjer"],
+  1107→    "work-business-trades-farmers": ["farmer", "peasant", "rolnik"],
+  1108→    "work-business-workplace-meetings": ["meeting", "conference", "briefing", "spotkan", "narad"],
+  1109→    "work-business-workplace-deadlines": ["deadline", "due date", "termin"],
+  1110→    "work-business-workplace-shifts": ["shift", "overtime", "zmian"],
+  1111→    "work-business-workplace-colleagues": ["colleague", "coworker", "co-worker", "employer", "employee", "współpracownik", "pracownik", "pracodawc"],
+  1112→    "work-business-job-hunting-applications": ["apply", "application", "cv", "resume", "podani", "aplikacj"],
+  1113→    "work-business-job-hunting-interviews": ["interview", "rozmowa kwalifikacyjn"],
+  1114→    "work-business-job-hunting-contracts": ["contract", "umow"],
+  1115→    "work-business-job-hunting-promotion": ["promotion", "raise", "career", "awans", "karier"],
+  1116→    "work-business-company-departments": ["department", "hr", "accounting", "dział"],
+  1117→    "work-business-marketing-advertising": ["advertise", "advertisement", "ad", "commercial", "reklam"],
+  1118→    "work-business-marketing-customers": ["customer", "client", "klient"],
+  1119→    "work-business-marketing-deals": ["deal", "sale", "transaction", "hande", "transakcj", "sprzedaż", "handel"],
+  1120→    "work-business-communication-presentations": ["presentation", "slides", "prezentacj"],
+  1121→    "work-business-communication-negotiations": ["negotiate", "negotiation", "negocjacj", "targowa"],
+  1122→    "work-business-communication-reports": ["report", "raport"],
+  1123→    # money-finance
+  1124→    "money-finance-payment-cash": ["cash", "coin", "banknote", "note", "bill", "gotówk", "monet", "banknot"],
+  1125→    "money-finance-payment-cards": ["credit card", "debit card", "card", "karta"],
+  1126→    "money-finance-payment-transfers": ["transfer", "wire", "przel"],
+  1127→    "money-finance-banking-accounts": ["account", "deposit", "konto", "depozyt"],
+  1128→    "money-finance-banking-loans": ["loan", "credit", "borrow", "kredyt", "pożycz", "pożyczk"],
+  1129→    "money-finance-banking-savings": ["save", "savings", "oszczędz"],
+  1130→    "money-finance-banking-interest-rates": ["interest", "rate", "oprocentowani", "odsetk"],
+  1131→    "money-finance-banking-mortgages": ["mortgage", "hipotek"],
+  1132→    "money-finance-income-taxes-salary": ["salary", "payroll", "pensj"],
+  1133→    "money-finance-income-taxes-wages": ["wage", "pay", "earn", "płac", "zarobk", "zarabia"],
+  1134→    "money-finance-income-taxes-taxes": ["tax", "podatk"],
+  1135→    "money-finance-income-taxes-pensions": ["pension", "retirement", "emeryt"],
+  1136→    "money-finance-spending-bills": ["bill", "invoice", "utility", "rachunek", "faktur"],
+  1137→    "money-finance-spending-debts": ["debt", "owe", "dług", "winien"],
+  1138→    "money-finance-investing-stocks": ["stock", "share", "akcj"],
+  1139→    "money-finance-investing-real-estate": ["estate", "property", "nieruchomoś"],
+  1140→    "money-finance-currency-coins-and-notes": ["coin", "penny", "cent", "monet"],
+  1141→    "money-finance-currency-exchange-rates": ["exchange", "currency", "kurs", "wymian"],
+  1142→    "money-finance-currency-foreign-currency": ["dollar", "euro", "pound", "zloty", "złot", "dolar", "euro"],
+  1143→    "money-finance-payment-cheques": ["cheque", "check", "czek"],
+  1144→    "money-finance-spending-budgeting": ["budget", "budżet"],
+  1145→    # education-learning
+  1146→    "education-learning-school-primary-school": ["primary school", "elementary", "podstawow"],
+  1147→    "education-learning-school-secondary-school": ["secondary school", "high school", "gymnasium", "liceum", "średni"],
+  1148→    "education-learning-school-school-subjects": ["maths", "mathematics", "history", "biology", "chemistry", "geography", "physics", "subject", "matematyk", "histori", "biolog", "chemi", "geografi", "fizyk", "przedmiot"],
+  1149→    "education-learning-school-timetables": ["timetable", "schedule", "plan lekcji", "harmonogram"],
+  1150→    "education-learning-school-school-buildings": ["school", "szkoł"],
+  1151→    "education-learning-university-lectures": ["lecture", "seminar", "wykład", "seminar"],
+  1152→    "education-learning-university-degrees": ["degree", "diploma", "bachelor", "master", "phd", "dyplom", "mgr", "licencjat"],
+  1153→    "education-learning-university-campus": ["campus", "university", "college", "uniwersytet", "studia"],
+  1154→    "education-learning-studying-homework": ["homework", "assignment", "prac domow", "zadani"],
+  1155→    "education-learning-studying-exams": ["exam", "test", "quiz", "egzamin", "sprawdzian"],
+  1156→    "education-learning-studying-notes": ["note", "notatk"],
+  1157→    "education-learning-teaching-teachers": ["teacher", "tutor", "nauczyciel", "wychowawc"],
+  1158→    "education-learning-teaching-lessons": ["lesson", "class", "lekcj", "zajęci"],
+  1159→    "education-learning-teaching-grading": ["grade", "mark", "assess", "ocen"],
+  1160→    "education-learning-materials-books": ["book", "textbook", "notebook", "książk", "podręcznik", "zeszyt"],
+  1161→    "education-learning-materials-stationery": ["pen", "pencil", "eraser", "ruler", "paper", "crayon", "długopis", "ołówek", "gumk", "linijk", "kredk"],
+  1162→    "education-learning-materials-boards": ["blackboard", "whiteboard", "chalk", "tablic"],
+  1163→    "education-learning-materials-backpacks": ["backpack", "satchel", "plecak"],
+  1164→    "education-learning-languages-vocabulary": ["vocabulary", "word", "słownictwo", "słówk"],
+  1165→    "education-learning-languages-grammar": ["grammar", "syntax", "gramatyk", "składni"],
+  1166→    "education-learning-languages-pronunciation": ["pronunciation", "accent", "wymow"],
+  1167→    "education-learning-languages-fluency": ["fluent", "fluency", "płynn"],
+  1168→    # health-body
+  1169→    "health-body-body-parts-head-and-face": ["head", "face", "eye", "ear", "nose", "mouth", "lip", "tooth", "tongue", "głowa", "twarz", "oko", "ucho", "nos", "usta", "warg", "ząb", "zęb", "język"],
+  1170→    "health-body-body-parts-torso": ["chest", "back", "waist", "belly", "abdomen", "klatk", "pier", "plec", "tali", "brzuch"],
+  1171→    "health-body-body-parts-limbs": ["arm", "hand", "finger", "leg", "foot", "toe", "elbow", "knee", "ręk", "ręka", "palec", "nog", "stop", "łokie", "kolano"],
+  1172→    "health-body-body-parts-internal-organs": ["heart", "lung", "liver", "kidney", "stomach", "brain", "serc", "płuc", "wątr", "nerk", "żołąd", "mózg"],
+  1173→    "health-body-body-parts-bones-and-joints": ["bone", "skull", "rib", "spine", "joint", "koś", "czasz", "żeb", "kręgosłup", "staw"],
+  1174→    "health-body-body-parts-skin-hair-nails": ["skin", "nail", "hair", "skór", "paznok", "włos"],
+  1175→    "health-body-illness-common-illnesses": ["cold", "flu", "headache", "catarrh", "katar", "gryp", "przeziębien"],
+  1176→    "health-body-illness-chronic-diseases": ["diabetes", "asthma", "cancer", "disease", "cukrzyc", "astm", "nowotwór", "rak", "chorob"],
+  1177→    "health-body-illness-infections": ["infection", "virus", "bacteria", "infekcj", "wirus", "bakteri"],
+  1178→    "health-body-illness-allergies": ["allergy", "allergic", "alergi"],
+  1179→    "health-body-illness-injuries": ["wound", "injury", "cut", "bruise", "burn", "fracture", "ranna", "ran", "skalecz", "siniak", "oparze", "złamanie"],
+  1180→    "health-body-symptoms-pain": ["pain", "ache", "hurt", "ból", "bole"],
+  1181→    "health-body-symptoms-fever": ["fever", "temperature", "hot", "gorączk", "temperatur"],
+  1182→    "health-body-symptoms-coughing": ["cough", "sneeze", "kasze", "kich"],
+  1183→    "health-body-symptoms-fatigue": ["tired", "exhausted", "fatigue", "zmęczon", "zmęcz"],
+  1184→    "health-body-treatment-medication": ["medicine", "pill", "tablet", "drug", "dose", "lek", "tabletk", "dawka"],
+  1185→    "health-body-treatment-surgery": ["surgery", "operation", "operacj", "chirurg"],
+  1186→    "health-body-treatment-therapy": ["therapy", "treatment", "rehabilitation", "terapi", "leczen", "rehabilitacj"],
+  1187→    "health-body-treatment-first-aid": ["first aid", "bandage", "plaster", "opatrun", "gips", "bandaż"],
+  1188→    "health-body-healthcare-doctors": ["doctor", "nurse", "patient", "lekarz", "pielęgniark", "pacjent"],
+  1189→    "health-body-healthcare-hospitals": ["hospital", "clinic", "ward", "szpital", "przychodni", "klinik"],
+  1190→    "health-body-healthcare-pharmacies": ["pharmacy", "chemist", "apteka"],
+  1191→    "health-body-healthcare-appointments": ["appointment", "wizyt"],
+  1192→    "health-body-lifestyle-diets": ["diet", "nutrition", "dieta", "odżywia"],
+  1193→    # nature-environment
+  1194→    "nature-environment-plants-flowers": ["flower", "rose", "tulip", "blossom", "bloom", "kwiat", "róż", "tulipan"],
+  1195→    "nature-environment-plants-trees": ["tree", "oak", "pine", "birch", "maple", "drzew", "dąb", "dębow", "sosn", "brzoz", "klon"],
+  1196→    "nature-environment-plants-bushes": ["bush", "shrub", "hedge", "krzak", "krzew", "żywopłot"],
+  1197→    "nature-environment-plants-grasses": ["grass", "lawn", "traw"],
+  1198→    "nature-environment-plants-crops": ["crop", "wheat", "rye", "harvest", "field", "zboż", "pszenic", "żyt", "zbior", "pole", "plon"],
+  1199→    "nature-environment-landscapes-mountains": ["mountain", "hill", "peak", "summit", "cliff", "gór", "wznię", "szczyt", "urwisk"],
+  1200→    "nature-environment-landscapes-valleys": ["valley", "canyon", "gorg", "dolin", "wąwóz"],
+  1201→    "nature-environment-landscapes-forests": ["forest", "wood", "woods", "jungle", "las", "bó", "puszcz", "dżungl"],
+  1202→    "nature-environment-landscapes-deserts": ["desert", "oasis", "dune", "pustyn", "wydmy"],
+  1203→    "nature-environment-landscapes-rivers-and-lakes": ["river", "lake", "stream", "creek", "pond", "rzek", "jezior", "strumie", "staw"],
+  1204→    "nature-environment-landscapes-sea-and-coast": ["sea", "ocean", "shore", "coast", "wave", "mor", "ocean", "brzeg", "wybrzeż", "fal"],
+  1205→    "nature-environment-landscapes-islands": ["island", "isle", "wysp"],
+  1206→    "nature-environment-ecology-pollution": ["pollution", "smog", "litter", "zanieczyszcz", "smog"],
+  1207→    "nature-environment-ecology-recycling": ["recycle", "recycling", "sort", "recyklin", "selekcj"],
+  1208→    "nature-environment-ecology-conservation": ["conservation", "protect", "nature reserve", "ochron"],
+  1209→    "nature-environment-ecology-climate-change": ["climate", "global warming", "klimat", "ocieplen"],
+  1210→    "nature-environment-materials-wood": ["wood", "timber", "log", "drewn", "drzew"],
+  1211→    "nature-environment-materials-stone": ["stone", "rock", "granite", "marble", "kamy", "kamyk", "kamie", "granit", "marmur", "skał"],
+  1212→    "nature-environment-materials-clay": ["clay", "mud", "glin", "błot"],
+  1213→    "nature-environment-materials-sand": ["sand", "piask"],
+  1214→    "nature-environment-materials-coal": ["coal", "charcoal", "węgiel"],
+  1215→    "nature-environment-materials-minerals": ["mineral", "ore", "crystal", "minera", "ruda", "kryształ"],
+  1216→    "nature-environment-universe-stars": ["star", "constellation", "gwiazd", "konstelacj"],
+  1217→    "nature-environment-universe-planets": ["planet", "mars", "venus", "jupiter", "planet"],
+  1218→    "nature-environment-universe-moon-and-sun": ["moon", "sun", "eclipse", "księżyc", "słoń", "zaćmien"],
+  1219→    "nature-environment-universe-galaxies": ["galaxy", "universe", "cosmos", "galaktyk", "wszechświat", "kosmos"],
+  1220→    "nature-environment-universe-space-exploration": ["rocket", "spacecraft", "astronaut", "rakieta", "astronaut", "kosmonaut"],
+  1221→    # animals
+  1222→    "animals-pets-dogs": ["dog", "puppy", "hound", "pies", "psa", "psi", "szczen"],
+  1223→    "animals-pets-cats": ["cat", "kitten", "kot", "kotek"],
+  1224→    "animals-pets-small-pets": ["hamster", "guinea pig", "rabbit", "parrot", "chomik", "królik", "papug"],
+  1225→    "animals-pets-pet-care": ["leash", "collar", "kennel", "feed", "smycz", "obroż", "bud"],
+  1226→    "animals-farm-cattle": ["cow", "bull", "calf", "ox", "krow", "byk", "ciel"],
+  1227→    "animals-farm-pigs": ["pig", "piglet", "boar", "świ", "prosi", "dzik"],
+  1228→    "animals-farm-sheep-and-goats": ["sheep", "lamb", "goat", "owc", "baran", "kozio", "koza"],
+  1229→    "animals-farm-poultry-farming": ["hen", "chicken", "rooster", "cock", "kur", "kogut", "piecu"],
+  1230→    "animals-farm-horses": ["horse", "pony", "stallion", "mare", "koń", "koni", "źreb"],
+  1231→    "animals-wild-mammals-big-cats": ["lion", "tiger", "leopard", "lew", "tygr", "lampart"],
+  1232→    "animals-wild-mammals-wolves-and-bears": ["wolf", "bear", "fox", "wil", "niedźwied", "lis"],
+  1233→    "animals-wild-mammals-rodents": ["mouse", "rat", "squirrel", "beaver", "hedgehog", "mysz", "szczu", "wiewiórk", "bóbr", "jeż"],
+  1234→    "animals-wild-mammals-deer-and-antelopes": ["deer", "elk", "moose", "gazelle", "sarn", "jele", "ło"],
+  1235→    "animals-wild-mammals-primates": ["monkey", "ape", "gorilla", "chimpanzee", "małp", "goryl"],
+  1236→    "animals-wild-mammals-marine-mammals": ["dolphin", "whale", "seal", "walrus", "delfin", "wieloryb", "fok"],
+  1237→    "animals-birds-songbirds": ["sparrow", "nightingale", "lark", "wróbel", "słowik", "skowronek"],
+  1238→    "animals-birds-birds-of-prey": ["eagle", "hawk", "falcon", "owl", "vulture", "orzeł", "sokół", "sow", "jastrząb"],
+  1239→    "animals-birds-waterbirds": ["duck", "goose", "swan", "stork", "gull", "kaczk", "gęś", "łabędź", "bocian", "mew"],
+  1240→    "animals-aquatic-freshwater-fish": ["pike", "perch", "trout", "szczupak", "okoń", "pstrąg"],
+  1241→    "animals-aquatic-sea-fish": ["shark", "tuna", "cod", "herring", "eel", "rek", "tuńczyk", "węgorz"],
+  1242→    "animals-aquatic-shellfish": ["crab", "lobster", "shrimp", "oyster", "snail", "krab", "homar", "krewetk", "ostryg", "ślimak"],
+  1243→    "animals-insects-bees-and-wasps": ["bee", "wasp", "hornet", "honey", "pszczoł", "os"],
+  1244→    "animals-insects-butterflies": ["butterfly", "moth", "caterpillar", "motyl", "gąsienic"],
+  1245→    "animals-insects-beetles": ["beetle", "ladybird", "chrząszcz", "biedronk"],
+  1246→    "animals-insects-flies-and-mosquitoes": ["fly", "mosquito", "gnat", "much", "komar"],
+  1247→    "animals-insects-spiders": ["spider", "web", "pają", "pajęczyn"],
+  1248→    "animals-insects-ants": ["ant", "mrówk"],
+  1249→    "animals-reptiles-snakes": ["snake", "serpent", "viper", "cobra", "węż", "żmij", "kobr"],
+  1250→    "animals-reptiles-lizards": ["lizard", "gecko", "jaszczur"],
+  1251→    "animals-reptiles-turtles": ["turtle", "tortoise", "żółw"],
+  1252→    "animals-reptiles-frogs": ["frog", "toad", "tadpole", "żab", "ropuch"],
+  1253→    "animals-body-behaviour-fur-and-feathers": ["fur", "feather", "wool", "futro", "piór", "pierze"],
+  1254→    "animals-body-behaviour-habitats": ["nest", "burrow", "habitat", "gniazdo", "nora", "siedlisk"],
+  1255→    "animals-body-behaviour-feeding": ["prey", "hunt", "graze", "ofiar", "poluj", "pa"],
+  1256→    "animals-body-behaviour-animal-sounds": ["bark", "meow", "moo", "roar", "howl", "crow", "hau", "miaucze", "rycze", "wyje"],
+  1257→    # science-technology
+  1258→    "science-technology-biology-cells-and-genetics": ["cell", "gene", "dna", "chromosome", "komórk", "gen", "chromosom"],
+  1259→    "science-technology-biology-evolution": ["evolution", "species", "adapt", "ewolucj", "gatunek"],
+  1260→    "science-technology-chemistry-elements": ["element", "hydrogen", "oxygen", "carbon", "iron", "gold", "silver", "pierwiastek", "wodór", "tlen", "węgiel", "żelaz", "złot", "srebr"],
+  1261→    "science-technology-chemistry-compounds": ["compound", "molecule", "salt", "acid", "base", "związek", "cząsteczk", "kwas", "zasad"],
+  1262→    "science-technology-chemistry-reactions": ["reaction", "react", "oxid", "reakcj", "utlen"],
+  1263→    "science-technology-chemistry-laboratory": ["laboratory", "flask", "beaker", "test tube", "laborator", "kolb", "probórk"],
+  1264→    "science-technology-physics-mechanics": ["force", "motion", "velocity", "friction", "sił", "ruch", "tarcie", "prędkość"],
+  1265→    "science-technology-physics-electricity-and-magnetism": ["electric", "current", "voltage", "magnet", "prąd", "napięci", "magnes"],
+  1266→    "science-technology-physics-optics": ["light", "lens", "mirror", "ray", "refract", "światł", "soczewk", "lustro", "promie"],
+  1267→    "science-technology-physics-thermodynamics": ["heat", "energy", "entropy", "ciepl", "energi", "temperatur"],
+  1268→    "science-technology-mathematics-arithmetic": ["add", "subtract", "multiply", "divide", "sum", "dodaw", "odejmo", "mnoż", "dzieli", "sum"],
+  1269→    "science-technology-mathematics-geometry": ["angle", "triangle", "circle", "square", "line", "kąt", "trójkąt", "okrąg", "kwadrat", "linia"],
+  1270→    "science-technology-mathematics-algebra": ["equation", "variable", "function", "równani", "zmienn", "funkcj"],
+  1271→    "science-technology-mathematics-statistics": ["average", "mean", "median", "probability", "średni", "prawdopodobieństw", "statystyk"],
+  1272→    "science-technology-astronomy-observation": ["telescope", "observatory", "teleskop", "obserwator"],
+  1273→    "science-technology-engineering-mechanical-engineering": ["machine", "engine", "gear", "lever", "maszyn", "silnik", "koło zębate", "dźwigni"],
+  1274→    "science-technology-engineering-electrical-engineering": ["circuit", "wire", "battery", "obwód", "przewód", "bateri", "akumulator"],
+  1275→    "science-technology-research-experiments": ["experiment", "laboratory", "eksperymen", "doświadcz"],
+  1276→    "science-technology-research-hypotheses": ["hypothesis", "theory", "hipotez", "teori"],
+  1277→    "science-technology-research-measurements": ["measure", "scale", "ruler", "mierzy", "pomiar", "skal"],
+  1278→    # computing-internet
+  1279→    "computing-internet-hardware-computers": ["computer", "laptop", "pc", "komputer", "laptop"],
+  1280→    "computing-internet-hardware-peripherals": ["keyboard", "mouse", "monitor", "printer", "scanner", "klawiatur", "myszk", "monitor", "drukow", "drukark", "skaner"],
+  1281→    "computing-internet-hardware-components": ["processor", "memory", "graphics card", "motherboard", "procesor", "pamięć", "płyt główn"],
+  1282→    "computing-internet-hardware-mobile-devices": ["phone", "tablet", "smartphone", "telefon", "tablet"],
+  1283→    "computing-internet-hardware-storage": ["disk", "drive", "usb", "dysk", "pendrive"],
+  1284→    "computing-internet-software-operating-systems": ["system", "windows", "linux", "system operacyjny"],
+  1285→    "computing-internet-software-applications": ["application", "app", "program", "software", "aplikacj", "program"],
+  1286→    "computing-internet-web-websites": ["website", "page", "site", "stron", "witryn"],
+  1287→    "computing-internet-web-browsers": ["browser", "browse", "przeglądark"],
+  1288→    "computing-internet-web-email": ["email", "mail", "inbox", "e-mail", "poczt"],
+  1289→    "computing-internet-web-search": ["search", "google", "query", "wyszukiw", "szukaj"],
+  1290→    "computing-internet-web-downloads": ["download", "upload", "pobiera", "wysył"],
+  1291→    "computing-internet-programming-code": ["code", "coding", "script", "kod", "skrypt"],
+  1292→    "computing-internet-programming-bugs-and-debugging": ["bug", "debug", "error", "błąd", "błęd"],
+  1293→    "computing-internet-programming-algorithms": ["algorithm", "algorytm"],
+  1294→    "computing-internet-programming-databases": ["database", "sql", "baz danych", "bazę danych"],
+  1295→    "computing-internet-security-passwords": ["password", "login", "hasł", "logowani"],
+  1296→    "computing-internet-security-malware": ["virus", "malware", "hacker", "haker", "antywir"],
+  1297→    "computing-internet-security-privacy": ["privacy", "gdpr", "prywatnoś"],
+  1298→    "computing-internet-security-backups": ["backup", "kopi zapasow"],
+  1299→    "computing-internet-online-communication-chats": ["chat", "message", "czat", "wiadomoś"],
+  1300→    "computing-internet-online-communication-social-media": ["social media", "facebook", "instagram", "twitter", "post", "media społecznościow"],
+  1301→    "computing-internet-online-communication-video-calls": ["video call", "skype", "zoom", "rozmowa wideo"],
+  1302→    # arts-culture
+  1303→    "arts-culture-music-instruments": ["piano", "guitar", "violin", "drum", "flute", "trumpet", "pianino", "fortepian", "gitar", "skrzypc", "bęben", "perkusj", "flet", "trąbk"],
+  1304→    "arts-culture-music-music-genres": ["jazz", "rock", "pop", "classical", "blues", "hip hop", "jazz", "rock", "blues"],
+  1305→    "arts-culture-music-vocals": ["sing", "song", "choir", "voice", "śpiew", "pieś", "piosenk", "chór", "gło"],
+  1306→    "arts-culture-music-concerts": ["concert", "gig", "tour", "koncert"],
+  1307→    "arts-culture-music-notation": ["note", "score", "sheet music", "nuta", "nuty", "partytur"],
+  1308→    "arts-culture-visual-arts-painting": ["paint", "canvas", "picture", "portrait", "landscape painting", "malow", "obraz", "portret"],
+  1309→    "arts-culture-visual-arts-drawing": ["draw", "sketch", "doodle", "rysun", "rysow", "szkic"],
+  1310→    "arts-culture-visual-arts-sculpture": ["sculpt", "statue", "carve", "rzeźb", "posąg", "statu"],
+  1311→    "arts-culture-visual-arts-photography": ["photograph", "photo", "camera", "fotograf", "zdjęci", "aparat"],
+  1312→    "arts-culture-visual-arts-exhibitions": ["exhibition", "gallery", "wystaw", "galeri"],
+  1313→    "arts-culture-literature-novels": ["novel", "fiction", "powieś", "beletrystyk"],
+  1314→    "arts-culture-literature-poetry": ["poem", "poet", "verse", "wiersz", "poet", "poezj"],
+  1315→    "arts-culture-literature-fairy-tales": ["fairy tale", "legend", "myth", "baśń", "bajk", "legend", "mit"],
+  1316→    "arts-culture-literature-reading": ["read", "reader", "library", "czyt", "bibliotek"],
+  1317→    "arts-culture-film-theatre-cinema": ["film", "movie", "cinema", "kino", "filmow"],
+  1318→    "arts-culture-film-theatre-acting": ["actor", "actress", "role", "aktor", "rol"],
+  1319→    "arts-culture-film-theatre-theatre": ["theatre", "theater", "stage", "play", "teatr", "scen", "sztuk"],
+  1320→    "arts-culture-film-theatre-animation": ["cartoon", "animation", "animate", "kreskówk", "animacj"],
+  1321→    "arts-culture-architecture-monuments": ["monument", "castle", "palace", "cathedral", "pomnik", "zamek", "pałac", "katedr", "bazylik"],
+  1322→    "arts-culture-architecture-architectural-styles": ["gothic", "baroque", "renaissance", "gotyck", "barok", "renesans"],
+  1323→    "arts-culture-media-television": ["television", "tv", "channel", "telewiz"],
+  1324→    "arts-culture-media-radio": ["radio", "broadcast", "radiow", "nadawan"],
+  1325→    "arts-culture-media-press": ["newspaper", "magazine", "press", "gazet", "czasopi", "pras"],
+  1326→    "arts-culture-media-journalism": ["journalist", "news", "article", "dziennikarz", "wiadomoś", "artykuł"],
+  1327→    "arts-culture-events-festivals": ["festival", "fiesta", "festiwal", "jarmark"],
+  1328→    "arts-culture-events-museums": ["museum", "muzej", "muzeum"],
+  1329→    "arts-culture-events-awards": ["award", "prize", "oscar", "nagr"],
+  1330→    # sports-games
+  1331→    "sports-games-ball-sports-football": ["football", "soccer", "goal", "piłk", "nożn", "bramk"],
+  1332→    "sports-games-ball-sports-basketball": ["basketball", "hoop", "dribble", "koszyk"],
+  1333→    "sports-games-ball-sports-volleyball": ["volleyball", "siatków"],
+  1334→    "sports-games-ball-sports-tennis": ["tennis", "racket", "racquet", "tenis", "raket"],
+  1335→    "sports-games-athletics-running": ["run", "sprint", "jog", "race", "bieg", "biegn", "pobiec"],
+  1336→    "sports-games-athletics-jumping": ["jump", "leap", "high jump", "skok", "skaka"],
+  1337→    "sports-games-athletics-throwing": ["throw", "javelin", "shot put", "rzut", "rzuca"],
+  1338→    "sports-games-water-winter-swimming": ["swim", "swimming", "pool", "pływ", "basen"],
+  1339→    "sports-games-water-winter-skiing": ["ski", "nart", "narciar"],
+  1340→    "sports-games-water-winter-skating": ["skate", "ice rink", "łyżw"],
+  1341→    "sports-games-combat-cycling-boxing": ["box", "boxing", "punch", "bokser", "boks", "cios"],
+  1342→    "sports-games-combat-cycling-martial-arts": ["karate", "judo", "taekwondo", "martial art", "karate", "judo"],
+  1343→    "sports-games-combat-cycling-cycling": ["cyclist", "cycling", "kolar", "jazda na rowerze"],
+  1344→    "sports-games-fitness-gym": ["gym", "barbell", "dumbbell", "siłowni", "hantl", "sztang"],
+  1345→    "sports-games-fitness-yoga": ["yoga", "jog", "jogi"],
+  1346→    "sports-games-fitness-workout": ["workout", "train", "exercise", "trening", "trening", "ćwicze", "ćwiczen"],
+  1347→    "sports-games-board-card-chess": ["chess", "checkmate", "szach", "mat"],
+  1348→    "sports-games-board-card-card-games": ["card game", "poker", "bridge", "karcian", "poker"],
+  1349→    "sports-games-board-card-board-games": ["board game", "ludo", "planszówk", "gra planszow"],
+  1350→    "sports-games-board-card-dice": ["dice", "roll", "kośc", "kostk"],
+  1351→    "sports-games-video-games-consoles": ["console", "playstation", "xbox", "konsol"],
+  1352→    "sports-games-video-games-esports": ["esport", "gamer", "e-sport", "gracz"],
+  1353→    "sports-games-competitions-tournaments": ["tournament", "championship", "turniej", "mistrzostw"],
+  1354→    "sports-games-competitions-teams-and-coaching": ["team", "coach", "player", "drużyn", "trener", "zawodnik"],
+  1355→    "sports-games-competitions-scores": ["score", "point", "result", "wynik", "punkt"],
+  1356→    "sports-games-competitions-olympics": ["olympic", "olimpijsk", "olimpiad"],
+  1357→    # emotions-personality
+  1358→    "emotions-personality-positive-joy": ["joy", "happy", "happiness", "glad", "delight", "rado", "ciesz", "wesol", "zadowol"],
+  1359→    "emotions-personality-positive-hope": ["hope", "hopeful", "nadziej"],
+  1360→    "emotions-personality-positive-pride": ["proud", "pride", "dum", "zadowolony z siebie"],
+  1361→    "emotions-personality-negative-anger": ["angry", "anger", "furious", "rage", "mad", "złos", "gniew", "wściekł", "zły"],
+  1362→    "emotions-personality-negative-fear": ["fear", "afraid", "scared", "fright", "terror", "strach", "lęk", "bać"],
+  1363→    "emotions-personality-negative-sadness": ["sad", "sadness", "sorrow", "grief", "smute", "smutn", "żałob", "rozpacz"],
+  1364→    "emotions-personality-negative-disgust": ["disgust", "nasty", "obrzyd", "wstręt"],
+  1365→    "emotions-personality-negative-envy": ["envy", "envious", "zawiś", "zazdroś"],
+  1366→    "emotions-personality-negative-shame": ["ashamed", "shame", "wstyd"],
+  1367→    "emotions-personality-complex-jealousy": ["jealous", "jealousy", "zazdro"],
+  1368→    "emotions-personality-complex-embarrassment": ["embarrassed", "awkward", "krępowa", "zażenowan"],
+  1369→    "emotions-personality-complex-guilt": ["guilty", "guilt", "win", "winny"],
+  1370→    "emotions-personality-complex-loneliness": ["lonely", "loneliness", "samotn"],
+  1371→    "emotions-personality-states-stress": ["stress", "stressed", "stres", "nerw"],
+  1372→    "emotions-personality-states-calm": ["calm", "peaceful", "quiet", "spokój", "spokojn", "cichy"],
+  1373→    "emotions-personality-states-boredom": ["bored", "boring", "nud", "nudny"],
+  1374→    "emotions-personality-states-excitement": ["excited", "excitement", "thrilled", "podekscytowan", "ekscyt"],
+  1375→    "emotions-personality-states-concentration": ["concentrate", "focus", "attention", "koncentrow", "skupien", "uwag"],
+  1376→    "emotions-personality-attitudes-optimism": ["optimist", "optymist"],
+  1377→    "emotions-personality-attitudes-pessimism": ["pessimist", "pesymist"],
+  1378→    "emotions-personality-attitudes-patience": ["patient", "patience", "cierpliw"],
+  1379→    "emotions-personality-attitudes-ambition": ["ambitious", "ambition", "ambicj"],
+  1380→    "emotions-personality-coping-comfort": ["comfort", "console", "pocies", "krzepi"],
+  1381→    "emotions-personality-coping-encouragement": ["encourage", "zachęc"],
+  1382→    "emotions-personality-coping-complaining": ["complain", "whine", "narzek", "marud"],
+  1383→    "emotions-personality-coping-forgiveness": ["forgive", "wybacz", "przebacz"],
+  1384→    # communication-language
+  1385→    "communication-language-speech-acts-greetings": ["hello", "hi", "greet", "welcome", "witaj", "cześć", "dzień dobry", "pozdrow"],
+  1386→    "communication-language-speech-acts-apologies": ["sorry", "apologize", "apologise", "przeprasz", "przykro"],
+  1387→    "communication-language-speech-acts-requests": ["please", "request", "ask", "prosz", "prośb", "prosi"],
+  1388→    "communication-language-speech-acts-invitations": ["invite", "invitation", "zapras", "zaproszen"],
+  1389→    "communication-language-speech-acts-thanks": ["thank", "thanks", "grateful", "dzięk", "wdzięcz"],
+  1390→    "communication-language-speech-acts-farewells": ["goodbye", "bye", "farewell", "do widzenia", "żegnaj", "pożegn"],
+  1391→    "communication-language-speech-acts-compliments": ["compliment", "flatter", "komplement"],
+  1392→    "communication-language-conversation-discussions": ["discuss", "debate", "dyskutow", "dyskusj", "debat"],
+  1393→    "communication-language-conversation-agreement-and-disagreement": ["agree", "disagree", "zgadz", "niezgadz"],
+  1394→    "communication-language-structure-words-and-meaning": ["word", "meaning", "słów", "słow", "znaczen"],
+  1395→    "communication-language-structure-sounds-and-letters": ["letter", "alphabet", "sound", "liter", "alfabet", "głosk"],
+  1396→    "communication-language-structure-punctuation": ["comma", "full stop", "period", "przecin", "kropk"],
+  1397→    "communication-language-writing-letters": ["write", "letter", "pisa", "list"],
+  1398→    "communication-language-writing-essays": ["essay", "composition", "esej", "wypracowani"],
+  1399→    "communication-language-writing-notes-and-messages": ["note", "message", "memo", "notatk", "wiadomoś"],
+  1400→    "communication-language-writing-emails": ["email", "e-mail", "mail"],
+  1401→    "communication-language-media-comm-telephone": ["call", "phone", "ring up", "dzwoni", "rozmowa telefoniczn"],
+  1402→    "communication-language-media-comm-postal": ["post", "mail", "stamp", "envelope", "poczt", "znaczek", "kopert"],
+  1403→    "communication-language-media-comm-translation": ["translate", "translation", "tłumacz", "przekład"],
+  1404→    "communication-language-rhetoric-persuasion": ["persuade", "convince", "przekon", "perswazj"],
+  1405→    "communication-language-rhetoric-jokes": ["joke", "funny", "żart", "śmiesz"],
+  1406→    "communication-language-rhetoric-sarcasm": ["sarcasm", "sarcastic", "irony", "sarkast", "ironi"],
+  1407→    # time-numbers
+  1408→    "time-numbers-clock-hours-and-minutes": ["hour", "minute", "second", "clock", "o'clock", "godzin", "minut", "sekund", "zegar"],
+  1409→    "time-numbers-clock-early-and-late": ["early", "late", "wcześ", "późn"],
+  1410→    "time-numbers-clock-schedules": ["schedule", "timetable", "agenda", "harmonogram", "grafik"],
+  1411→    "time-numbers-days-months-weekdays": ["monday", "tuesday", "wednesday", "thursday", "friday", "weekday", "poniedziałek", "wtorek", "środ", "czwartek", "piątek"],
+  1412→    "time-numbers-days-months-weekends": ["weekend", "saturday", "sunday", "sobota", "niedziela", "weekend"],
+  1413→    "time-numbers-days-months-months": ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "month", "styczeń", "luty", "kwiecień", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "grudzień", "miesiąc"],
+  1414→    "time-numbers-calendar-anniversaries": ["anniversary", "rocznic"],
+  1415→    "time-numbers-calendar-deadlines": ["deadline", "termin"],
+  1416→    "time-numbers-quantity-counting": ["count", "number", "licz", "liczba", "numer"],
+  1417→    "time-numbers-quantity-large-numbers": ["thousand", "million", "billion", "tysiąc", "milion", "miliard"],
+  1418→    "time-numbers-quantity-fractions": ["half", "quarter", "third", "fraction", "połow", "ćwier", "ułamek"],
+  1419→    "time-numbers-quantity-percentages": ["percent", "percentage", "procent"],
+  1420→    "time-numbers-measurement-length": ["metre", "meter", "centimetre", "kilometre", "inch", "foot", "yard", "length", "dług", "dlugoś"],
+  1421→    "time-numbers-measurement-weight": ["kilogram", "gram", "pound", "ton", "weight", "kilogram", "gram", "wag", "cięż"],
+  1422→    "time-numbers-measurement-volume": ["litre", "liter", "gallon", "volume", "litr", "galon", "objętoś"],
+  1423→    "time-numbers-measurement-temperature": ["degree", "celsius", "fahrenheit", "stopni", "temperatur"],
+  1424→    "time-numbers-measurement-area": ["square metre", "hectare", "acre", "powierzchn", "hektar"],
+  1425→    "time-numbers-age-duration-age": ["age", "years old", "wiek", "lat"],
+  1426→    "time-numbers-age-duration-duration": ["during", "last", "while", "trwa", "czas trwania"],
+  1427→    "time-numbers-age-duration-frequency": ["often", "always", "never", "sometimes", "usually", "częst", "zawsz", "nigdy", "czasami", "zazwyczaj"],
+  1428→    "time-numbers-age-duration-past-and-future": ["past", "future", "ago", "soon", "przeszł", "przyszł", "wkrótce", "temu"],
+  1429→    # law-politics
+  1430→    "law-politics-legal-system-courts": ["court", "tribunal", "sąd", "trybunał"],
+  1431→    "law-politics-legal-system-judges-and-juries": ["judge", "jury", "sędzi"],
+  1432→    "law-politics-legal-system-lawyers": ["lawyer", "advocate", "counsel", "adwokat", "mecenas", "radc"],
+  1433→    "law-politics-legal-system-trials": ["trial", "hearing", "case", "proces", "rozpraw"],
+  1434→    "law-politics-legal-system-evidence": ["evidence", "witness", "proof", "dowód", "dowod", "świad"],
+  1435→    "law-politics-crime-crimes": ["crime", "criminal", "offence", "offense", "przestęp", "przestępc"],
+  1436→    "law-politics-crime-theft-and-robbery": ["steal", "theft", "rob", "robbery", "burglar", "thief", "krad", "kraść", "złodziej", "rabun"],
+  1437→    "law-politics-crime-fraud": ["fraud", "swindle", "cheat", "oszust", "oszukiw"],
+  1438→    "law-politics-crime-penalties": ["fine", "penalty", "punishment", "kara", "grzywn"],
+  1439→    "law-politics-crime-prison": ["prison", "jail", "imprison", "więzi", "więzie", "więzienny", "wiezion"],
+  1440→    "law-politics-government-parliaments": ["parliament", "sejm", "congress", "parlament"],
+  1441→    "law-politics-government-presidents-and-prime-ministers": ["president", "prime minister", "premier", "prezydent"],
+  1442→    "law-politics-government-elections": ["election", "vote", "ballot", "wybor", "głosow"],
+  1443→    "law-politics-government-constitutions": ["constitution", "konstytucj"],
+  1444→    "law-politics-government-ministries": ["minister", "ministry", "ministr"],
+  1445→    "law-politics-policy-regulations": ["regulation", "rule", "law", "przepis", "prawo", "ustaw"],
+  1446→    "law-politics-citizenship-rights": ["right", "freedom", "liberty", "praw", "wolnoś", "swobod"],
+  1447→    "law-politics-citizenship-duties": ["duty", "obligation", "obowiązek", "obowiązk"],
+  1448→    "law-politics-citizenship-identity-documents": ["identity card", "id", "document", "dowód osobisty", "dowó"],
+  1449→    "law-politics-international-treaties": ["treaty", "pact", "traktat", "pakt"],
+  1450→    "law-politics-international-diplomacy": ["diplomat", "embassy", "ambassador", "dyplomat", "ambasad", " Ambasada".strip()],
+  1451→    "law-politics-international-war-and-peace": ["war", "peace", "army", "battle", "wojn", "pokój", "wojsk", "armi", "bitw"],
+  1452→    "law-politics-international-organizations": ["united nations", "nato", "eu", "organization", "organizacj"],
+  1453→    # industry-crafts
+  1454→    "industry-crafts-manufacturing-factories": ["factory", "plant", "works", "fabryk", "zakład"],
+  1455→    "industry-crafts-manufacturing-machinery": ["machine", "machinery", "lathe", "maszyn"],
+  1456→    "industry-crafts-manufacturing-assembly": ["assemble", "assembly", "montaż", "składa"],
+  1457→    "industry-crafts-manufacturing-quality-control": ["quality", "inspection", "jakoś", "kontrol"],
+  1458→    "industry-crafts-materials-metals": ["steel", "copper", "aluminium", "aluminum", "brass", "stalow", "stal", "miedź", "miedzian", "aluminiow"],
+  1459→    "industry-crafts-materials-plastics": ["plastic", "vinyl", "tworzyw", "plastik"],
+  1460→    "industry-crafts-materials-textiles": ["textile", "cloth", "weave", "tkanin", "tkactw", "tka"],
+  1461→    "industry-crafts-materials-glass-and-ceramics": ["glass", "ceramic", "porcelain", "szkl", "cerami", "porcelan"],
+  1462→    "industry-crafts-construction-building-sites": ["construction site", "scaffold", "crane", "budow", "rusztowan", "dźwig"],
+  1463→    "industry-crafts-construction-masonry": ["brick", "mortar", "cement", "cegieł", "mur", "cement"],
+  1464→    "industry-crafts-construction-plumbing": ["pipe", "plumb", "tap", "faucet", "rur", "hydraulik", "kran"],
+  1465→    "industry-crafts-construction-carpentry": ["carpent", "joinery", "timber", "stolar", "stolark", "tesarsk"],
+  1466→    "industry-crafts-agriculture-crop-farming": ["sow", "plough", "plow", "irrigate", "sia", "ory", "podlew"],
+  1467→    "industry-crafts-agriculture-fisheries": ["fish", "fisherman", "angler", "rybak", "łow", "wędk"],
+  1468→    "industry-crafts-agriculture-forestry": ["forest", "lumberjack", "logger", "leśnic", "leśn"],
+  1469→    "industry-crafts-energy-electricity-production": ["power plant", "turbine", "generator", "elektrowni", "turbina", "prądnica"],
+  1470→    "industry-crafts-energy-oil-and-gas": ["oil", "petroleum", "gas", "naft", "rop", "gazown"],
+  1471→    "industry-crafts-energy-nuclear-energy": ["nuclear", "reactor", "atomow", "reaktor"],
+  1472→    "industry-crafts-logistics-logistics": ["logistics", "supply chain", "logistyk"],
+  1473→    "industry-crafts-logistics-shipping-cargo": ["cargo", "freight", "shipment", "ładunek", "fracht", "przesyłk"],
+  1474→    "industry-crafts-logistics-warehousing": ["warehouse", "depot", "magazyn"],
+  1475→    "industry-crafts-logistics-delivery": ["deliver", "courier", "dostaw", "dostarcz", "kurier"],
+  1476→    "industry-crafts-crafts-services-pottery": ["pottery", "ceramicist", "garncar", "garncarsk"],
+  1477→    "industry-crafts-crafts-services-jewelry-making": ["jeweller", "goldsmith", "jubiler", "złotnik"],
+  1478→    "industry-crafts-crafts-services-repairs": ["repair", "fix", "mend", "napraw", "remon"],
+  1479→    # general
+  1480→    "general-core-general": ["thing", "stuff", "item", "rzecz", "rzecz"],
+  1481→    "general-core-abstract-ideas": ["idea", "thought", "concept", "mind", "pomysł", "myśl", "pojęci", "umysł"],
+  1482→    "general-core-actions-general": ["do", "make", "act", "action", "robi", "czyn", "działan"],
+  1483→    "general-core-descriptions-general": ["good", "bad", "nice", "big", "small", "dobr", "zł", "ładn", "duż", "mał"],
+  1484→}
+  1485→
+  1486→# ---------------------------------------------------------------------------
+  1487→# Public API
+  1488→# ---------------------------------------------------------------------------
+  1489→
+  1490→
+  1491→def leaf_to_keywords(slug: str) -> List[str]:
+  1492→    """Explicit patterns for a leaf, or auto-derived patterns from its name."""
+  1493→    explicit = LEAF_KEYWORDS.get(slug)
+  1494→    if explicit:
+  1495→        return explicit
+  1496→    node = NODES_BY_SLUG.get(slug)
+  1497→    if not node:
+  1498→        return []
+  1499→    name = node["nameEn"].lower()
+  1500→    auto: List[str] = []
+  1501→    for token in re.split(r"[^a-z]+", name):
+  1502→        if len(token) >= 4 and token not in {"and", "the", "for", "with", "other", "general"}:
+  1503→            auto.append(token)
+  1504→    return auto
+  1505→
+  1506→
+  1507→def build_pattern_index() -> List[Tuple[re.Pattern, str]]:
+  1508→    """[(compiled_pattern, leaf_slug)] sorted by pattern length desc (longer,
+  1509→    more specific patterns win first)."""
+  1510→    entries: List[Tuple[re.Pattern, str]] = []
+  1511→    for slug in LEAF_SLUGS:
+  1512→        for kw in leaf_to_keywords(slug):
+  1513→            entries.append((re.compile(r"(?i)\b" + re.escape(kw)), slug))
+  1514→    entries.sort(key=lambda e: -len(e[0].pattern))
+  1515→    return entries
+  1516→
+  1517→
+  1518→if __name__ == "__main__":  # pragma: no cover - manual check
+  1519→    print(f"domains={sum(1 for n in NODES if n['level'] == 1)}")
+  1520→    print(f"subcategories={sum(1 for n in NODES if n['level'] == 2)}")
+  1521→    print(f"leaves={len(LEAF_SLUGS)}")
+  1522→    print(f"explicit keyword leaves={len(LEAF_KEYWORDS)}")
+  1523→    dupes = [s for s in NODES_BY_SLUG if list(NODES_BY_SLUG).count(s) != 1]
+  1524→    print(f"duplicate slugs: {dupes or 'none'}")
+  1525→

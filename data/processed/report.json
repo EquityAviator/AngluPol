@@ -1,0 +1,42 @@
+{
+  "pipelineVersion": "1.0.0",
+  "totals": {
+    "senses": 15641,
+    "activeSenses": 15636,
+    "flagged": 5,
+    "words": 15453,
+    "multisenseWords": 86
+  },
+  "coverage": {
+    "withTranslationPct": 100.0,
+    "withExamplePct": 100.0,
+    "curatedExamples": 277,
+    "withCefrPct": 85.0,
+    "withCategoriesPct": 100.0
+  },
+  "cefrDistribution": {
+    "A1": 74,
+    "A2": 868,
+    "B1": 1019,
+    "B2": 1594,
+    "C1": 2542,
+    "C2": 7192,
+    "UNKNOWN": 2347
+  },
+  "posDistribution": {
+    "noun": 6779,
+    "adjective": 3586,
+    "other": 3061,
+    "verb": 1768,
+    "adverb": 284,
+    "numeral": 56,
+    "pronoun": 46,
+    "preposition": 38,
+    "conjunction": 13,
+    "interjection": 5
+  },
+  "problems": {
+    "missing_example": 4,
+    "example_missing_lemma": 1
+  }
+}

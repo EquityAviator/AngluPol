@@ -1,0 +1,283 @@
+"use client";
+// ============================================================================
+// DashboardView — teacher landing: KPIs, learning-state pipeline, live
+// sessions, recent events feed, CEFR distribution.
+// ============================================================================
+
+import { useEffect, useState } from "react";
+import {
+  Activity,
+  BookMarked,
+  CheckCircle2,
+  CircleHelp,
+  ClipboardList,
+  Flag,
+  Play,
+  RadioTower,
+  RefreshCw,
+  XCircle,
+  type LucideIcon,
+} from "lucide-react";
+import { dashboardApi } from "@/lib/api-client";
+import { ACTIVITY_LABELS, STATUS_COLORS, STATUS_LABELS } from "@/lib/client-types";
+import type { TeacherDashboardResponse } from "@/lib/client-types";
+import { navigate } from "@/lib/hash-router";
+import { cn } from "@/lib/utils";
+import { BarList, EmptyState, ErrorBlock, LoadingBlock, StatCard, formatRelative } from "@/components/shared/ui-bits";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader, useAsyncData } from "./teacher-shell";
+
+type DashboardData = TeacherDashboardResponse;
+type Distributions = Awaited<ReturnType<typeof dashboardApi.distributions>>;
+
+const PIPELINE: { key: string; label: string }[] = [
+  { key: "ASSIGNED", label: "Assigned" },
+  { key: "ENCOUNTERED", label: "Encountered" },
+  { key: "LEARNING", label: "Learning" },
+  { key: "REVIEWING", label: "Reviewing" },
+  { key: "MASTERED", label: "Mastered" },
+];
+
+function eventIcon(type: string, correct: boolean | null): { Icon: LucideIcon; className: string } {
+  const t = type.toUpperCase();
+  if (t.includes("ANSWER") || t.includes("REVIEW") || t.includes("GRADE")) {
+    if (correct === true) return { Icon: CheckCircle2, className: "text-emerald-600" };
+    if (correct === false) return { Icon: XCircle, className: "text-rose-500" };
+    return { Icon: CircleHelp, className: "text-muted-foreground" };
+  }
+  if (t.includes("COMPLETE") || t.includes("FINISH")) return { Icon: Flag, className: "text-teal-600" };
+  if (t.includes("START") || t.includes("SESSION")) return { Icon: Play, className: "text-sky-600" };
+  if (t.includes("ASSIGN")) return { Icon: ClipboardList, className: "text-violet-600" };
+  return { Icon: Activity, className: "text-muted-foreground" };
+}
+
+function LiveSessionsCard({ data }: { data: DashboardData | null }) {
+  const sessions = data?.activeSessions ?? [];
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <RadioTower className="size-4 text-emerald-600" aria-hidden />
+          Live sessions
+          {sessions.length > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+              </span>
+              {sessions.length} active
+            </span>
+          )}
+        </CardTitle>
+        <CardDescription>Students currently working — open the live monitor to watch.</CardDescription>
+      </CardHeader>
+      <CardContent className="pt-0">
+        {sessions.length === 0 ? (
+          <EmptyState title="No live sessions" hint="When a student starts an activity it will appear here in real time." />
+        ) : (
+          <ul className="max-h-96 space-y-1 overflow-y-auto">
+            {sessions.map((s) => (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/teacher/monitor/${s.id}`)}
+                  className="flex min-h-10 w-full items-center gap-3 rounded-lg border border-transparent px-2 py-2 text-left transition-colors hover:border-border hover:bg-accent"
+                  aria-label={`Watch session of ${s.studentName}`}
+                >
+                  <span className="relative flex size-2 shrink-0">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{s.studentName}</span>
+                  <span className="shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-700">
+                    {ACTIVITY_LABELS[s.type] ?? s.type}
+                  </span>
+                  <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline">
+                    <span className="text-emerald-600">✓ {s.correctCount}</span>{" "}
+                    <span className="text-rose-500">✗ {s.incorrectCount}</span>
+                  </span>
+                  <span className="w-16 shrink-0 text-right text-xs text-muted-foreground">
+                    {formatRelative(s.startedAt)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function RecentEventsCard({ data }: { data: DashboardData | null }) {
+  const events = data?.recentEvents ?? [];
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Recent events</CardTitle>
+        <CardDescription>Latest learning activity across all students.</CardDescription>
+      </CardHeader>
+      <CardContent className="pt-0">
+        {events.length === 0 ? (
+          <EmptyState title="No events yet" hint="Events appear as soon as students start practicing." />
+        ) : (
+          <ul className="max-h-96 space-y-1 overflow-y-auto">
+            {events.map((e) => {
+              const { Icon, className } = eventIcon(e.type, e.correct);
+              return (
+                <li
+                  key={e.id}
+                  className="flex min-h-10 items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-accent"
+                >
+                  <Icon className={cn("size-4 shrink-0", className)} aria-hidden />
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    <span className="font-medium">{e.studentName}</span>
+                    {e.lemma && <span className="text-muted-foreground"> · {e.lemma}</span>}
+                    <span className="text-xs text-muted-foreground">
+                      {" "}
+                      · {ACTIVITY_LABELS[(e.activityType as keyof typeof ACTIVITY_LABELS)] ?? e.activityType}
+                    </span>
+                  </span>
+                  {e.correct !== null && (
+                    <span
+                      className={cn(
+                        "shrink-0 text-xs font-medium",
+                        e.correct ? "text-emerald-600" : "text-rose-500",
+                      )}
+                    >
+                      {e.correct ? "correct" : "incorrect"}
+                    </span>
+                  )}
+                  <span className="w-16 shrink-0 text-right text-xs text-muted-foreground">
+                    {formatRelative(e.createdAt)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function DashboardView() {
+  const dashboard = useAsyncData(async () => {
+    const [overview, dist] = await Promise.all([dashboardApi.overview(), dashboardApi.distributions()]);
+    return { overview, dist };
+  }, []);
+
+  // light auto-refresh so the landing page stays fresh
+  const [, setClock] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setClock((c) => c + 1), 15000);
+    return () => clearInterval(t);
+  }, []);
+
+  if (dashboard.loading && !dashboard.data) return <LoadingBlock label="Loading dashboard…" />;
+  if (dashboard.error && !dashboard.data) {
+    return <ErrorBlock message={dashboard.error} onRetry={dashboard.reload} />;
+  }
+
+  const d = dashboard.data?.overview ?? null;
+  const cefr = dashboard.data?.dist.cefr ?? [];
+  const activeAssignments =
+    Object.entries(d?.assignments ?? {})
+      .filter(([k]) => k === "ASSIGNED" || k === "IN_PROGRESS")
+      .reduce((sum, [, v]) => sum + v, 0) || 0;
+
+  return (
+    <div>
+      <PageHeader
+        title="Dashboard"
+        description="Overview of your students, vocabulary pipeline and live activity."
+        action={
+          <Button
+            variant="outline"
+            onClick={dashboard.reload}
+            className="h-10 gap-2"
+            aria-label="Refresh dashboard"
+          >
+            <RefreshCw className={cn("size-4", dashboard.loading && "animate-spin")} />
+            Refresh
+          </Button>
+        }
+      />
+
+      {/* KPI row */}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+        <StatCard
+          label="Students"
+          value={d?.students.total ?? "—"}
+          hint={`${d?.students.activeLastWeek ?? 0} active last 7 days`}
+        />
+        <StatCard
+          label="Due today"
+          value={d?.dueToday ?? "—"}
+          hint="reviews scheduled for today"
+          accent={cn((d?.dueToday ?? 0) > 0 && "text-amber-600")}
+        />
+        <StatCard
+          label="Answers (24h)"
+          value={d?.activity.answers24h ?? "—"}
+          hint={
+            d?.activity.accuracy24h != null ? `${Math.round(d.activity.accuracy24h * 100)}% accuracy` : "no answers yet"
+          }
+        />
+        <StatCard
+          label="Vocabulary"
+          value={d?.vocabulary.activeSenses ?? "—"}
+          hint={`${d?.vocabulary.words ?? 0} words · ${d?.vocabulary.totalSessions ?? 0} sessions`}
+        />
+        <StatCard label="Active assignments" value={activeAssignments} hint="assigned or in progress" />
+      </div>
+
+      {/* Learning-state pipeline */}
+      <Card className="mt-6">
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <BookMarked className="size-4 text-emerald-600" aria-hidden />
+            Learning-state pipeline
+          </CardTitle>
+          <CardDescription>How many word meanings currently sit in each learning state.</CardDescription>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <div className="flex flex-wrap items-center gap-2">
+            {PIPELINE.map((p, i) => (
+              <span key={p.key} className="flex items-center gap-2">
+                {i > 0 && <span className="text-xs text-slate-400" aria-hidden>→</span>}
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm",
+                    STATUS_COLORS[p.key],
+                  )}
+                >
+                  <span className="font-semibold tabular-nums">{d?.learningStates[p.key.toLowerCase() as keyof TeacherDashboardResponse["learningStates"]] ?? 0}</span>
+                  <span className="text-xs">{STATUS_LABELS[p.key]}</span>
+                </span>
+              </span>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Live sessions + recent events */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <LiveSessionsCard data={d} />
+        <RecentEventsCard data={d} />
+      </div>
+
+      {/* CEFR distribution */}
+      <Card className="mt-6">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">CEFR distribution</CardTitle>
+          <CardDescription>Master vocabulary by CEFR level.</CardDescription>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <BarList items={cefr.map((c) => ({ label: c.key, value: c.count }))} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
