@@ -185,3 +185,45 @@ Status legend: ✅ implemented & verified · 🟡 implemented with documented li
 - Profile badge mini-tiles share one icon catalog with the student card
   (`src/components/shared/badge-icons.ts`) — identical artwork both sides.
 - Theme toggle hover scale + distinct icon per state.
+
+### Round 11 — weekly digest + student training mix + needs-attention feed
+
+**Status assessment / QA:**
+- Discovered and verified an **unlogged partial round** (commit `028ad55`):
+  weekly digest CSV API + teacher "Digest CSV" button, student "Your training
+  mix" accuracy strip, per-view `document.title` hook
+  (`src/lib/use-document-title.ts`), `LIVE_WINDOW_MS` UI constant extracted to
+  `src/lib/ui-config.ts`, SVG favicon + richer root metadata. All of it
+  verified working (digest curl-checked incl. BOM + class totals row; training
+  mix rendered on Alice's dashboard; tab titles update per view) — this entry
+  documents that work plus the round-11 additions below.
+- Full QA sweep re-run: services healthy (:3000/:3003/:81), home → teacher
+  login → dashboard → student dashboard → practice dialog → flashcards loop
+  (flip → grade → summary with XP/streak) → exit; 375px sweep clean;
+  light + dark screenshots; tsc 0 errors in src/, eslint 0.
+
+**New features:**
+- **Weekly teacher digest CSV** — `GET /api/teacher/digest?days=7|14|30`:
+  one row per student (answers, accuracy, sessions completed, XP, streak,
+  studied-today, full learning-state pipeline, due-now + due-next-7-days,
+  badges unlocked/total, strongest activity at ≥3-answer sample) plus an
+  `ALL STUDENTS` totals row; UTF-8 BOM keeps Polish names safe in Excel.
+  Dashboard button opens a **window dropdown** (weekly / biweekly / monthly).
+- **"Needs attention" coaching feed** — `GET /api/teacher/attention`
+  (+ dashboard card directly under the KPIs): per-student signals —
+  `STRUGGLING` (<60% accuracy over ≥5 graded answers, high), `GONE_QUIET`
+  (active but no graded answers in the window, high), `STREAK_AT_RISK`
+  (has a streak but hasn't studied today, medium), `DUE_BACKLOG` (≥15 due
+  now, medium); severity-sorted rows with per-signal chips, tooltips and
+  click-through to the profile; gradient "All clear" empty state. Complements
+  the leaderboard (who's on top) by answering "who needs me today?".
+
+**Styling details:**
+- Attention rows: severity-coded left edge (rose=high / amber=medium),
+  per-kind tinted chips with icons, hover lift + underline, staggered
+  `elp-rise` entrance, count pill in the header.
+- KPI stat cards now enter with a staggered `elp-rise` cascade (reduced-motion
+  users get the plain row).
+- Digest dropdown: labeled menu group with calendar icon, per-window
+  "weekly/biweekly/monthly" hints, emerald outline trigger consistent with the
+  leaderboard card.

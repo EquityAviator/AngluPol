@@ -91,6 +91,8 @@ enforced), `422 VALIDATION_ERROR`.
 | GET `/api/teacher/taxonomy` | teacher | — | `{tree:[Category…]}` 3-level |
 | GET `/api/teacher/stats/distributions` | teacher | `?studentId?` | CEFR / status / activity distributions |
 | GET `/api/teacher/leaderboard` | teacher | `?days=7` (3–30) | `{days, generatedAt, rows:[{studentId,name,level,xp,streakDays,studiedToday,answers,accuracy,sessionsCompleted}]}` — **teacher-only** ranking by graded answers in the window (students never see it) |
+| GET `/api/teacher/attention` | teacher | `?days=7` (3–30) | `{generatedAt, days, rows:[{studentId,name,level,signals:[{kind,severity,label,detail}]}]}` — coaching signals per active student, only students with ≥1 signal; kinds: `STRUGGLING` (<60% accuracy over ≥5 answers, high), `GONE_QUIET` (no graded answers in window, high), `STREAK_AT_RISK` (has streak, not studied today, medium), `DUE_BACKLOG` (≥15 due now, medium); sorted by severity then name |
+| GET `/api/teacher/digest` | teacher | `?days=7` (3–30) | `text/csv` attachment (`anglopol-digest-<days>d-<date>.csv`, UTF-8 BOM) — one row per student (answers, accuracy, sessions, XP, streak, studied-today, learning-state pipeline counts, due-now/due-7d, badges unlocked/total, strongest activity with ≥3-answer sample) + `ALL STUDENTS` totals row |
 | GET `/api/teacher/events` | teacher | `?studentId=&sessionId=&type=&page=` | paginated event feed |
 | GET `/api/teacher/reviews` | teacher | `?studentId=&page=` | `ReviewLog` audit trail |
 | GET `/api/teacher/public-stats` | public (30/min) | — | aggregate vocabulary counts only (`{senses, words, activityTypes}`) — no student data |
@@ -141,7 +143,7 @@ cefr, polish, example, categories`; senses are upserted by `senseKey`.
 | Method & path | Auth | Request | Response |
 | --- | --- | --- | --- |
 | GET `/api/student/me` | student | — | `{student:{id,name,level}}` |
-| GET `/api/student/dashboard` | student | — | `{due:{count,nextReviewAt}, forecast:[7-day due buckets], scopeCounts:{due,assigned,learning,all}, achievements:[{id,title,description,unlocked,progress,current,target}], assignments:[…], progress:{statuses, streaks, recentSessions}}` |
+| GET `/api/student/dashboard` | student | — | `{due:{count,nextReviewAt}, forecast:[7-day due buckets], scopeCounts:{due,assigned,learning,all}, achievements:[{id,title,description,unlocked,progress,current,target}], byActivity:[{activityType,answers,accuracy}] (last 30 days, powers the learner-facing "Your training mix" strip), assignments:[…], progress:{statuses, streaks, recentSessions}}` |
 | GET `/api/student/words` | student | `?filter=due` or `?status=LEARNING…` | `{words:[{senseId,lemma,polish,status,due,nextReviewAt,streak,lapses}]}` |
 | POST `/api/student/sessions` | student | `{source:"ASSIGNMENT"\|"SELF_PRACTICE", assignmentId?, activityId?, type, config, scope}` | `{session}` with sanitized `items` (no answer key); `409 NOTHING_TO_PRACTICE` when selection is empty |
 | GET `/api/student/sessions/:id` | student | — | `{session}` (items, currentIndex, counters) |

@@ -8,9 +8,11 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   BookMarked,
+  CalendarDays,
   CheckCircle2,
   CircleHelp,
   ClipboardList,
+  FileDown,
   Flag,
   Flame,
   Layers,
@@ -21,7 +23,6 @@ import {
   Trophy,
   Users,
   XCircle,
-  Download,
   type LucideIcon,
 } from "lucide-react";
 import { dashboardApi } from "@/lib/api-client";
@@ -37,6 +38,15 @@ import { PageHeader, useAsyncData } from "./teacher-shell";
 import { ClassHeatmap } from "./class-heatmap";
 import { ActivityAccuracyStrip } from "./activity-accuracy";
 import { ClassLeaderboard } from "./class-leaderboard";
+import { NeedsAttention } from "./needs-attention";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type DashboardData = TeacherDashboardResponse;
 type Distributions = Awaited<ReturnType<typeof dashboardApi.distributions>>;
@@ -212,13 +222,14 @@ function RecentEventsCard({ data }: { data: DashboardData | null }) {
 
 export default function DashboardView() {
   const dashboard = useAsyncData(async () => {
-    const [overview, dist, heat, board] = await Promise.all([
+    const [overview, dist, heat, board, attention] = await Promise.all([
       dashboardApi.overview(),
       dashboardApi.distributions(),
       dashboardApi.heatmap(7),
       dashboardApi.leaderboard(7),
+      dashboardApi.attention(),
     ]);
-    return { overview, dist, heat, board };
+    return { overview, dist, heat, board, attention };
   }, []);
 
   // light auto-refresh so the landing page stays fresh
@@ -258,8 +269,10 @@ export default function DashboardView() {
         }
       />
 
-      {/* KPI row */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+      {/* KPI row — staggered entrance (reduced-motion users get the plain row) */}
+      <div
+        className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5 [&>*]:elp-rise [&>*:nth-child(2)]:[animation-delay:55ms] [&>*:nth-child(3)]:[animation-delay:110ms] [&>*:nth-child(4)]:[animation-delay:165ms] [&>*:nth-child(5)]:[animation-delay:220ms]"
+      >
         <StatCard
           label="Students"
           value={d?.students.total ?? "—"}
@@ -292,6 +305,9 @@ export default function DashboardView() {
         />
         <StatCard label="Active assignments" value={activeAssignments} hint="assigned or in progress" icon={ClipboardList} iconTint="bg-rose-50 text-rose-600" />
       </div>
+
+      {/* Needs attention — coaching signals above the raw activity views */}
+      <NeedsAttention data={dashboard.data?.attention ?? null} />
 
       {/* Class activity heatmap */}
       <Card className="mt-6">
@@ -355,17 +371,48 @@ export default function DashboardView() {
           <CardTitle className="flex flex-wrap items-center gap-2 text-base">
             <Trophy className="size-4 text-amber-500" aria-hidden />
             Class leaderboard — last 7 days
-            <Button
-              variant="outline"
-              size="sm"
-              className="ml-auto h-8 gap-1.5 border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-              onClick={() => window.open(dashboardApi.digestUrl(7), "_blank")}
-              aria-label="Download weekly digest as CSV"
-              title="One CSV per student: answers, accuracy, sessions, XP, streak, pipeline, due load and badges — plus a class totals row"
-            >
-              <Download className="size-3.5" aria-hidden />
-              Weekly digest
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="ml-auto h-8 gap-1.5 border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+                  aria-label="Download class digest as CSV"
+                  title="One CSV per student: answers, accuracy, sessions, XP, streak, pipeline, due load and badges — plus a class totals row"
+                >
+                  <FileDown className="size-3.5" aria-hidden />
+                  Digest CSV
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuLabel className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <CalendarDays className="size-3.5" aria-hidden />
+                  Digest window
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => window.open(dashboardApi.digestUrl(7), "_blank")}
+                  className="gap-2"
+                  aria-label="Download digest covering the last 7 days"
+                >
+                  Last 7 days <span className="ml-auto text-[10px] uppercase tracking-wide text-muted-foreground">weekly</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => window.open(dashboardApi.digestUrl(14), "_blank")}
+                  className="gap-2"
+                  aria-label="Download digest covering the last 14 days"
+                >
+                  Last 14 days <span className="ml-auto text-[10px] uppercase tracking-wide text-muted-foreground">biweekly</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => window.open(dashboardApi.digestUrl(30), "_blank")}
+                  className="gap-2"
+                  aria-label="Download digest covering the last 30 days"
+                >
+                  Last 30 days <span className="ml-auto text-[10px] uppercase tracking-wide text-muted-foreground">monthly</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </CardTitle>
           <CardDescription>
             Who is putting in the work. Ranked by answers; teacher-only ranking — students never see it.

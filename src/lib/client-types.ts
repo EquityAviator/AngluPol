@@ -210,6 +210,13 @@ export interface LeaderboardRow {
 }
 export interface LeaderboardResponse { days: number; generatedAt: string; rows: LeaderboardRow[] }
 
+// ---- Teacher "needs attention" feed (round 11) ----
+export type AttentionSeverity = "high" | "medium";
+export type AttentionKind = "STRUGGLING" | "GONE_QUIET" | "STREAK_AT_RISK" | "DUE_BACKLOG";
+export interface AttentionSignal { kind: AttentionKind; severity: AttentionSeverity; label: string; detail: string }
+export interface AttentionRow { studentId: string; name: string; level: string | null; signals: AttentionSignal[] }
+export interface AttentionResponse { generatedAt: string; days: number; rows: AttentionRow[] }
+
 // ---- Student profile (teacher view) ----
 export interface StudentProfileResponse {
   student: {

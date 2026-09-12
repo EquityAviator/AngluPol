@@ -39,6 +39,24 @@ existing users until they opt in.
    `.dark` remap in the same PR.
 3. Respect `prefers-reduced-motion` for any animation (existing keyframes do).
 
+## Remap inventory (round 11 additions)
+
+- Attention signal chips / severity edges / "All clear" gradient state all use
+  explicit `dark:` utilities on the element (rose/amber pairs for high/medium
+  severity, emerald for the healthy state) — no new global remaps needed.
+- KPI stagger uses nth-child `animation-delay` arbitrary variants on the grid
+  (`[&>*:nth-child(2)]:[animation-delay:55ms]` …); both `elp-rise` and
+  `elp-pop` already collapse under `prefers-reduced-motion`.
+- Digest window dropdown is stock shadcn `DropdownMenu` theming (no custom
+  classes); the trigger reuses the leaderboard's emerald outline style with
+  explicit `dark:` borders.
+- Root `metadata` in `layout.tsx` now carries a title template
+  (`%s · AngluPol`) + description/keywords; per-view tab titles are set
+  client-side via `useDocumentTitle` (the SPA mounts at `/` only, so the App
+  Router metadata API can't see hash-route views).
+- New `src/app/icon.svg` favicon (emerald gradient tile + "A" mark) — picked
+  up by Next.js automatically.
+
 ## Remap inventory (round 10 additions)
 
 - Theme toggle is now a three-state cycle (light → dark → system). In the
