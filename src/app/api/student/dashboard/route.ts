@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     const ctx = await requireStudent(req);
     const now = new Date();
 
-    const [assignments, dueList, counts, recentSessions, student] = await Promise.all([
+    const [assignments, dueList, counts, recentSessions, student, forecastRows] = await Promise.all([
       db.assignment.findMany({
         where: { studentId: ctx.studentId, status: { in: ["ASSIGNED", "IN_PROGRESS"] } },
         orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
@@ -35,12 +35,35 @@ export async function GET(req: NextRequest) {
         where: { id: ctx.studentId },
         select: { xp: true, streakDays: true, streakLastDay: true },
       }),
+      // upcoming 7-day forecast for the learner's own plan
+      db.studentSenseState.findMany({
+        where: {
+          studentId: ctx.studentId,
+          nextReviewAt: { lte: new Date(now.getTime() + 7 * 24 * 3600_000) },
+          status: { notIn: ["ASSIGNED", "RETIRED"] },
+        },
+        select: { nextReviewAt: true },
+      }),
     ]);
 
     const c: Record<string, number> = {};
     for (const row of counts) c[row.status] = row._count._all;
     const learned = (c["LEARNING"] ?? 0) + (c["REVIEWING"] ?? 0) + (c["MASTERED"] ?? 0);
     const totalActive = learned + (c["ASSIGNED"] ?? 0) + (c["ENCOUNTERED"] ?? 0);
+
+    const forecast: { date: string; count: number }[] = [];
+    {
+      const buckets = new Map<string, number>();
+      for (let i = 0; i < 7; i++) {
+        buckets.set(new Date(now.getTime() + i * 24 * 3600_000).toISOString().slice(0, 10), 0);
+      }
+      for (const row of forecastRows) {
+        if (!row.nextReviewAt) continue;
+        const key = row.nextReviewAt.toISOString().slice(0, 10);
+        if (buckets.has(key)) buckets.set(key, (buckets.get(key) ?? 0) + 1);
+      }
+      for (const [date, count] of buckets) forecast.push({ date, count });
+    }
 
     return jsonOk({
       student: { id: ctx.studentId, name: ctx.name },
@@ -55,6 +78,7 @@ export async function GET(req: NextRequest) {
       })),
       dueCount: dueList.length,
       nextDueAt: dueList[0]?.nextReviewAt ?? null,
+      forecast,
       progress: {
         assigned: c["ASSIGNED"] ?? 0,
         encountered: c["ENCOUNTERED"] ?? 0,

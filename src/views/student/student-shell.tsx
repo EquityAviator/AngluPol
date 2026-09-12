@@ -7,6 +7,7 @@
 
 import { cn } from "@/lib/utils";
 import { LogOut, LayoutDashboard, BookOpenText, Sparkles } from "lucide-react";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 export type StudentTab = "dashboard" | "words";
 
@@ -28,7 +29,7 @@ export default function StudentShell({ name, tab, dueCount = 0, onTabChange, onL
   const firstName = name.split(" ")[0] || name;
 
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-b from-white to-emerald-50/40 text-[16px]">
+    <div className="flex min-h-screen flex-col bg-gradient-to-b from-white to-emerald-50/40 dark:from-[#111815] dark:to-[#13261e]/40 text-[16px]">
       {/* top bar */}
       <header className="sticky top-0 z-40 border-b border-emerald-100 bg-white/85 backdrop-blur">
         <div className="mx-auto flex h-16 w-full max-w-3xl items-center justify-between gap-2 px-4">
@@ -75,6 +76,7 @@ export default function StudentShell({ name, tab, dueCount = 0, onTabChange, onL
               <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
               {firstName}
             </span>
+            <ThemeToggle />
             <button
               type="button"
               onClick={onLogout}

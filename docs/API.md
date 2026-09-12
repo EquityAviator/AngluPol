@@ -139,7 +139,7 @@ cefr, polish, example, categories`; senses are upserted by `senseKey`.
 | Method & path | Auth | Request | Response |
 | --- | --- | --- | --- |
 | GET `/api/student/me` | student | — | `{student:{id,name,level}}` |
-| GET `/api/student/dashboard` | student | — | `{due:{count,nextReviewAt}, assignments:[…], progress:{statuses, streaks, recentSessions}}` |
+| GET `/api/student/dashboard` | student | — | `{due:{count,nextReviewAt}, forecast:[7-day due buckets], assignments:[…], progress:{statuses, streaks, recentSessions}}` |
 | GET `/api/student/words` | student | `?filter=due` or `?status=LEARNING…` | `{words:[{senseId,lemma,polish,status,due,nextReviewAt,streak,lapses}]}` |
 | POST `/api/student/sessions` | student | `{source:"ASSIGNMENT"\|"SELF_PRACTICE", assignmentId?, activityId?, type, config, scope}` | `{session}` with sanitized `items` (no answer key); `409 NOTHING_TO_PRACTICE` when selection is empty |
 | GET `/api/student/sessions/:id` | student | — | `{session}` (items, currentIndex, counters) |

@@ -18,12 +18,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
-import { EmptyState, formatRelative, ProgressBar, StatusBadge } from "@/components/shared/ui-bits";
+import { EmptyState, ForecastChart, formatRelative, ProgressBar, StatusBadge } from "@/components/shared/ui-bits";
 import { ACTIVITY_LABELS, type ActivityTypeValue, type StudentDashboard } from "@/lib/client-types";
 import {
   AlarmClock,
   ArrowRight,
   BookOpenCheck,
+  CalendarDays,
   CheckCheck,
   ClipboardList,
   Flame,
@@ -390,6 +391,27 @@ export default function DashboardView({
               <span className="font-semibold">All caught up!</span> Nothing is due for review right now — great job.
             </p>
           </div>
+        </section>
+      )}
+
+      {/* your week ahead — review forecast */}
+      {data.forecast?.length > 0 && (
+        <section aria-labelledby="week-ahead">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle id="week-ahead" className="flex items-center gap-2 text-base">
+                <CalendarDays className="h-5 w-5 text-teal-600" aria-hidden="true" />
+                Your week ahead
+                <span className="ml-auto text-xs font-normal text-muted-foreground">reviews planned by FSRS</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ForecastChart data={data.forecast} />
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Words come back right before you&apos;d forget them — short sessions on busy days keep the plan on track.
+              </p>
+            </CardContent>
+          </Card>
         </section>
       )}
 

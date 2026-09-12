@@ -127,6 +127,7 @@ export interface StudentDashboard {
   gamification: GamificationView;
   assignments: { id: string; title: string; type: ActivityTypeValue; status: string; dueAt: string | null; activityId: string }[];
   dueCount: number; nextDueAt: string | null;
+  forecast: { date: string; count: number }[];
   progress: { assigned: number; encountered: number; learning: number; reviewing: number; mastered: number; totalActive: number; masteredPct: number };
   recentSessions: { id: string; type: ActivityTypeValue; status: string; startedAt: string; score: number | null }[];
 }
@@ -194,6 +195,7 @@ export interface StudentProfileResponse {
   };
   counts: { assigned: number; encountered: number; learning: number; reviewing: number; mastered: number };
   totalReviews: number;
+  forecast: { date: string; count: number }[];
   due: { senseId: string; lemma: string; polish: string; dueAt: string | null; stability: number | null; difficulty: number | null; status: string }[];
   difficult: { senseId: string; lemma: string; polish: string; lapses: number; difficulty: number | null; streak: number; reviewCount: number; correctCount: number; status: string; stability: number | null }[];
   sessions: { id: string; type: ActivityTypeValue; status: string; startedAt: string; endedAt: string | null; score: number | null; correctCount: number; incorrectCount: number; title: string | null }[];

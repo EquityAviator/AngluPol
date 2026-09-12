@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { navigate } from "@/lib/hash-router";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 import {
   BarChart3,
   BookOpenText,
@@ -112,7 +113,7 @@ function HeroCards() {
 
 export default function HomeView() {
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-b from-white to-emerald-50/40">
+    <div className="flex min-h-screen flex-col bg-gradient-to-b from-white to-emerald-50/40 dark:from-[#111815] dark:to-[#13261e]/40">
       <header className="sticky top-0 z-40 border-b border-slate-200/60 bg-white/80 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-2.5">
@@ -126,6 +127,7 @@ export default function HomeView() {
             <Button variant="ghost" onClick={() => navigate("/student-help")} className="hidden sm:inline-flex">
               <Link2 className="mr-2 h-4 w-4" /> I have a student link
             </Button>
+            <ThemeToggle />
             <Button onClick={() => navigate("/teacher/login")} className="shadow-sm transition-transform active:scale-[0.98]">
               <LayoutDashboard className="mr-2 h-4 w-4" /> Teacher sign in
             </Button>

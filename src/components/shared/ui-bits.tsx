@@ -185,3 +185,49 @@ export function formatDateTime(iso: string | null | undefined): string {
     day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
   });
 }
+
+/** Vertical 7-day review-forecast mini chart (pure CSS bars, no chart lib). */
+export function ForecastChart({
+  data,
+  className,
+}: {
+  /** oldest → newest or newest → oldest both fine; rendered in given order */
+  data: { date: string; count: number }[];
+  className?: string;
+}) {
+  const max = Math.max(1, ...data.map((d) => d.count));
+  const today = new Date().toISOString().slice(0, 10);
+  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  return (
+    <div className={cn("flex items-end justify-between gap-1.5 sm:gap-2", className)} role="img" aria-label="Reviews due over the next days">
+      {data.map((d) => {
+        const pct = Math.round((d.count / max) * 100);
+        const isToday = d.date === today;
+        const label = isToday
+          ? "Today"
+          : dayNames[new Date(d.date + "T00:00:00Z").getUTCDay()];
+        return (
+          <div key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${d.date}: ${d.count} due`}>
+            <span className={cn("text-[11px] font-bold tabular-nums", d.count > 0 ? "text-emerald-700" : "text-slate-300")}>
+              {d.count}
+            </span>
+            <div className="flex h-16 w-full items-end overflow-hidden rounded-md bg-slate-100">
+              <div
+                className={cn(
+                  "w-full rounded-md transition-all duration-500",
+                  isToday
+                    ? "bg-gradient-to-t from-emerald-600 to-emerald-400"
+                    : "bg-gradient-to-t from-emerald-400/80 to-emerald-200",
+                )}
+                style={{ height: `${Math.max(d.count > 0 ? 8 : 2, pct)}%` }}
+              />
+            </div>
+            <span className={cn("text-[10px] font-medium", isToday ? "font-bold text-emerald-700" : "text-muted-foreground")}>
+              {label}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

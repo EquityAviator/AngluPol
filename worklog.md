@@ -223,3 +223,38 @@ Stage Summary:
 - Critical production bug (answer stall + event loss) is FIXED and regression-checked; docs updated (API.md: report/public-stats/award; new docs/GAMIFICATION.md).
 - Remaining known risks: (1) interactive-transaction + SQLite latency makes concurrent writes serialize — acceptable at classroom scale, Postgres removes it; (2) dev server must be started detached (setsid) if it dies; (3) event-log rows for sessions answered BEFORE the fix are permanently absent (documented; FSRS/ReviewLog data was unaffected).
 - Recommended next round: teacher-side "review forecast" chart (7-day due schedule) in student profile, Memory keyboard support (1-9 flip), optional dark theme via next-themes, and E2E capture of the monitor with two browser contexts.
+
+---
+Task ID: 7 (review forecast + memory keyboard + dark theme round)
+Agent: Z.ai Code (orchestrator)
+Task: Status assessment + browser QA, then next-step features: 7-day review forecast (teacher+student), Memory keyboard navigation, dark theme with toggles; docs + worklog.
+
+Work Log:
+- STATUS/QA: services healthy (:3000 next-server, :3003 realtime). API smoke tests fast (student dash 19ms, teacher dash 30ms, vocab search 165ms). Browser pass: home, student dashboard, login → no regressions from round 6. Dev tools overlay error counter clean.
+
+- FEATURE 1 — Review forecast (7-day FSRS schedule):
+  • APIs: teacher profile route + student dashboard route now return `forecast: [{date,count}×7]` (UTC-day buckets computed in JS from StudentSenseState.nextReviewAt — SQLite/Postgres portable).
+  • UI: new shared `ForecastChart` (ui-bits) — 7 vertical CSS bars, "Today" highlighted with darker emerald gradient, counts + weekday labels, per-bar title tooltips, reduced-motion friendly.
+  • Teacher: student profile Overview tab gains "Review forecast" card (grid row with accuracy-by-activity).
+  • Student: dashboard gains "Your week ahead" card under the due-review hero, with a learner-friendly explainer line.
+  • Verified live: Alice forecast {today:1, +1d:3, +4d:16}; profile card renders (light); student card renders (light+dark).
+
+- FEATURE 2 — Memory keyboard navigation (ARIA grid pattern):
+  • Roving tabindex across the board (`focusIdx` state, highlight ring), Arrow keys move (±1 horizontal, ±4 vertical, wrap), DOM focus moves WITH the highlight (gridRef.querySelector.focus()) so Enter/Space natively activate the highlighted card — first implementation moved only the visual highlight which made Enter flip the wrong card; caught in browser testing and fixed.
+  • Board aria-label + visible hint line (desktop only). Click/touch flow unchanged. Verified: 0→→↓ then Enter flipped card #5.
+
+- FEATURE 3 — Dark theme (styling mandate):
+  • next-themes already in deps: ThemeProvider (class strategy, defaultTheme light, enableSystem off) in layout.tsx; new `theme-toggle.tsx` using useSyncExternalStore for SSR-safe mounted state (avoids the set-state-in-effect lint rule); toggles mounted in home header, teacher topbar, student topbar; persisted via localStorage.
+  • Dark palette: emerald-tinted token block (.dark) + a plain-CSS "utility remap layer" in globals.css translating the app's hardcoded light utilities under `.dark` (bg-white + alpha variants, slate surfaces/text/borders, from-slate-50 gradient stops, emerald/amber/rose/violet/teal/sky/orange tint families, hero mesh, scrollbars). Page-wash gradients also got explicit `dark:from-[#111815] dark:to-[#13261e]/40` utilities (a bare `--tw-gradient-from` override for `.from-white` proved unreliable through the CSS pipeline — root cause of a light band behind dark content; fixed by explicit dark: utilities on the 4 wrapper files).
+  • Verified in browser (1280×800 + earlier 375px habits): home hero (mesh glow, floating cards, stat band), student dashboard (gamification strip, forecast, due card), teacher dashboard (KPIs, pipeline chips, live sessions, events), teacher profile, flashcards player (front/back, grade buttons), session-complete with confetti + XP banner. Light mode byte-for-byte unchanged visually (toggled back and compared).
+
+- INFRA NOTES: Turbopack served a STALE CSS chunk for a while after edits (same chunk URL, old content) — restart of the dev server cleared it; if CSS edits don't appear, restart dev server rather than debugging phantom issues. Theme survives restarts (localStorage).
+
+- DOCS: docs/THEMING.md (new), docs/GAMIFICATION.md already existed; API.md student-dashboard row now documents `forecast`; README docs index gained GAMIFICATION.md + THEMING.md rows.
+
+- VERIFICATION: eslint 0 problems; tsc 0 errors in src/; forecast API verified via curl; memory keyboard verified via agent-browser key presses; dark/light toggling verified across 6 surfaces; flashcards graded in dark (+12 XP awarded → 28 total).
+
+Stage Summary:
+- Platform remains 50/50 core-complete; this round added: 7-day review forecast (teacher+student), memory keyboard accessibility, full dark theme with per-surface toggles, plus a new shared ForecastChart component.
+- Known limitations: (1) the utility-remap approach means brand-new light utility classes need a matching `.dark` remap (documented in docs/THEMING.md "Rules for new views"); (2) the amber XP banner on the completion screen intentionally stays light in dark mode (highlight card look); (3) Turbopack CSS chunk staleness can confuse verification — restart dev server if CSS changes don't show.
+- Recommended next round: two-browser-context live-monitor E2E capture (teacher+student simultaneously) to regression-test the mirror through the gateway; teacher "class overview" heatmap (students × 7 days); bulk-assign activity to multiple students; consider system-theme option (enableSystem) once dark QA is complete.

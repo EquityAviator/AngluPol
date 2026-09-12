@@ -1,0 +1,40 @@
+# Theming — light & dark mode
+
+Added post-delivery (round 3). Light remains the default; nothing changes for
+existing users until they opt in.
+
+## How it works
+
+- **next-themes** (`ThemeProvider` in `src/app/layout.tsx`), class strategy:
+  `<html class="dark">`, `defaultTheme="light"`, system preference off
+  (`enableSystem={false}`) for deterministic screenshots/support.
+- Persisted per browser in localStorage (`theme`).
+- Toggle component: `src/components/shared/theme-toggle.tsx` (sun/moon),
+  mounted in three chrome surfaces:
+  - public home header (`home-view.tsx`)
+  - teacher shell topbar (`teacher-shell.tsx`)
+  - student shell topbar (`student-shell.tsx`)
+
+## Dark palette
+
+- shadcn tokens (`.dark` block in `src/app/globals.css`): emerald-tinted dark
+  neutral surface scale (background `oklch(0.178 0.012 165)`, card
+  `oklch(0.213 0.014 165)`), 12–16% white borders, emerald ring.
+- The views use light-mode utility classes directly (`bg-white`,
+  `text-slate-900`, emerald/amber/rose tints). Instead of rewriting every
+  view, a **utility remap layer** in `globals.css` translates the common
+  primitives under `.dark` (surfaces, slate text scale, borders, gradient
+  stops, tint families for emerald/amber/rose/violet/teal/sky/orange, hero
+  mesh). The layer is plain (unlayered) CSS, so it wins over Tailwind's
+  layered utilities at equal specificity.
+- Page-wash gradients use explicit `dark:from-[#111815] dark:to-[#13261e]/40`
+  utilities on their wrappers (Tailwind gradient variables proved
+  processor-sensitive for a bare `--tw-gradient-from` override in one case).
+
+## Rules for new views
+
+1. Prefer token classes (`bg-card`, `text-muted-foreground`, `border-border`).
+2. Hardcoded light utilities are fine — check the remap layer covers the
+   pattern; if you introduce a NEW tint family or surface class, add its
+   `.dark` remap in the same PR.
+3. Respect `prefers-reduced-motion` for any animation (existing keyframes do).

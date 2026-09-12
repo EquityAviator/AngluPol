@@ -24,7 +24,7 @@ import ActivityPlayer from "@/views/activities/activity-player";
 
 function InvalidLinkCard() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-emerald-50/50 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-emerald-50/50 dark:from-[#111815] dark:to-[#13261e]/60 p-4">
       <Card className="w-full max-w-md shadow-xl">
         <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
@@ -48,7 +48,7 @@ function InvalidLinkCard() {
 
 function CheckingLink() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-gradient-to-br from-slate-50 to-emerald-50/50">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-gradient-to-br from-slate-50 to-emerald-50/50 dark:from-[#111815] dark:to-[#13261e]/60">
       <Spinner className="h-7 w-7 text-emerald-600" />
       <p className="text-sm font-medium text-muted-foreground">Checking your link…</p>
     </div>

@@ -58,6 +58,8 @@ export default function MemoryPlayer({ frame, board }: { frame: PlayerFrame; boa
   const [cards, setCards] = useState<MemCard[]>(buildInitial);
   const [mistakes, setMistakes] = useState(0);
   const [shakeIds, setShakeIds] = useState<ReadonlySet<string>>(new Set());
+  const [focusIdx, setFocusIdx] = useState(0);
+  const gridRef = useRef<HTMLDivElement>(null);
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const attemptsRef = useRef<Record<string, number>>({});
@@ -259,6 +261,31 @@ export default function MemoryPlayer({ frame, board }: { frame: PlayerFrame; boa
      
   }, []);
 
+  // keyboard: grid arrow navigation (ARIA grid pattern; up/down assumes the
+  // ≥2-column layouts). DOM focus moves with the highlight, so Enter/Space
+  // activate the highlighted card via the button's native click.
+  const onBoardKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (frame.paused) return;
+      const count = cards.length;
+      if (count === 0) return;
+      let next: number | null = null;
+      switch (e.key) {
+        case "ArrowRight": next = (focusIdx + 1) % count; break;
+        case "ArrowLeft": next = (focusIdx - 1 + count) % count; break;
+        case "ArrowDown": next = (focusIdx + 4) % count; break;
+        case "ArrowUp": next = (focusIdx - 4 + count) % count; break;
+        default:
+          return;
+      }
+      e.preventDefault();
+      setFocusIdx(next);
+      const btn = gridRef.current?.querySelectorAll<HTMLButtonElement>("button")[next];
+      btn?.focus();
+    },
+    [cards.length, focusIdx, frame.paused],
+  );
+
   return (
     <div className="mx-auto max-w-2xl">
       {/* score strip */}
@@ -279,11 +306,18 @@ export default function MemoryPlayer({ frame, board }: { frame: PlayerFrame; boa
 
       <p className="mb-3 text-center text-sm text-muted-foreground">
         Find the English–Polish pairs. A wrong try is just practice — every pair counts!
+        <span className="ml-1 hidden sm:inline">Use arrow keys + Enter to play from the keyboard.</span>
       </p>
 
       {/* board */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4" role="grid" aria-label="Memory board">
-        {cards.map((c) => {
+      <div
+        ref={gridRef}
+        className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4"
+        role="grid"
+        aria-label="Memory board — use arrow keys to move between cards, Enter to flip"
+        onKeyDown={onBoardKeyDown}
+      >
+        {cards.map((c, i) => {
           const revealed = c.state !== "hidden";
           return (
             <div key={c.cardId} className="flip-scene h-24 sm:h-28">
@@ -291,10 +325,18 @@ export default function MemoryPlayer({ frame, board }: { frame: PlayerFrame; boa
                 {/* cover */}
                 <button
                   type="button"
-                  onClick={() => flipCard(c.cardId)}
+                  onClick={() => {
+                    setFocusIdx(i);
+                    flipCard(c.cardId);
+                  }}
+                  onFocus={() => setFocusIdx(i)}
+                  tabIndex={i === focusIdx ? 0 : -1}
                   disabled={revealed || busy || frame.paused}
-                  aria-label={`Hidden card — flip to reveal ${c.side === "EN" ? "an English word" : "a Polish word"}`}
-                  className="flip-face flex h-full w-full items-center justify-center rounded-xl border border-slate-300 bg-slate-700 text-2xl font-bold text-white/90 shadow-sm transition-colors hover:bg-slate-600 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none disabled:cursor-default"
+                  aria-label={`Hidden card ${i + 1} of ${cards.length} — flip to reveal ${c.side === "EN" ? "an English word" : "a Polish word"}`}
+                  className={cn(
+                    "flip-face flex h-full w-full items-center justify-center rounded-xl border border-slate-300 bg-slate-700 text-2xl font-bold text-white/90 shadow-sm transition-colors hover:bg-slate-600 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none disabled:cursor-default",
+                    i === focusIdx && !revealed && "ring-2 ring-emerald-400/60 ring-offset-2 ring-offset-transparent",
+                  )}
                 >
                   <span aria-hidden="true">?</span>
                 </button>

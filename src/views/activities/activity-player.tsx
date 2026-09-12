@@ -514,7 +514,7 @@ export default function ActivityPlayer({ sessionId, onExit }: { sessionId: strin
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-b from-slate-50 to-emerald-50/40">
+    <div className="flex min-h-screen flex-col bg-gradient-to-b from-slate-50 to-emerald-50/40 dark:from-[#111815] dark:to-[#13261e]/40">
       <ActivityStyles />
 
       {!completed && (

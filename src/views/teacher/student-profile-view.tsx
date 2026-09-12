@@ -80,6 +80,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { StatusChip, apiErrorMessage, formatPct, useAsyncData, useDebounced } from "./teacher-shell";
+import { ForecastChart } from "@/components/shared/ui-bits";
 
 const CEFR_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 const STATUSES = ["ASSIGNED", "ENCOUNTERED", "LEARNING", "REVIEWING", "MASTERED", "RETIRED"] as const;
@@ -853,6 +854,20 @@ function OverviewTab({ profile }: { profile: StudentProfileResponse }) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Review forecast</CardTitle>
+            <CardDescription>Reviews the FSRS scheduler plans for the next 7 days.</CardDescription>
+          </CardHeader>
+          <CardContent className="pt-0">
+            {profile.forecast?.length ? (
+              <ForecastChart data={profile.forecast} />
+            ) : (
+              <EmptyState title="Nothing scheduled" hint="Reviews appear once the student has learned some words." />
+            )}
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Accuracy by activity</CardTitle>

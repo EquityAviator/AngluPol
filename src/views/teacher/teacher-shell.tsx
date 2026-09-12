@@ -36,6 +36,7 @@ import { navigate } from "@/lib/hash-router";
 import { useTeacherAuth } from "@/contexts/teacher-auth";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -495,6 +496,7 @@ export default function TeacherShell({ route, children }: { route: string; child
           </Sheet>
 
           <div className="ml-auto flex items-center gap-1.5">
+            <ThemeToggle />
             <Button
               variant="ghost"
               onClick={() => go("/teacher/dashboard")}

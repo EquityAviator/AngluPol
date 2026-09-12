@@ -79,37 +79,37 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
+  --background: oklch(0.178 0.012 165);
+  --foreground: oklch(0.93 0.008 165);
+  --card: oklch(0.213 0.014 165);
+  --card-foreground: oklch(0.93 0.008 165);
+  --popover: oklch(0.228 0.015 165);
+  --popover-foreground: oklch(0.93 0.008 165);
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
+  --secondary: oklch(0.269 0.012 165);
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
+  --muted: oklch(0.26 0.012 165);
+  --muted-foreground: oklch(0.71 0.012 165);
+  --accent: oklch(0.28 0.02 165);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.72 0.13 165);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar: oklch(0.213 0.014 165);
+  --sidebar-foreground: oklch(0.93 0.008 165);
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent: oklch(0.269 0.012 165);
   --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: oklch(0.72 0.13 165);
 }
 
 @layer base {
@@ -168,3 +168,93 @@
   .elp-rise { animation: none !important; opacity: 1 !important; }
   .hero-float, .hero-float-slow, .hero-float-slower { animation: none !important; }
 }
+
+/* ==========================================================================
+   Dark theme utility remaps — the app's views use light-mode utility
+   classes (bg-white, text-slate-900, emerald/amber/rose tints…). Instead of
+   touching every view, these selectors translate the common primitives under
+   `.dark`. Loaded AFTER tailwind utilities so they win at equal specificity.
+   Default theme stays untouched (light).
+   ========================================================================== */
+
+/* base surfaces -------------------------------------------------------- */
+.dark body { background-color: var(--background); color: var(--foreground); }
+.dark .bg-white { background-color: var(--card); }
+.dark .bg-white\/95, .dark .bg-white\/90, .dark .bg-white\/85, .dark .bg-white\/80 {
+  background-color: color-mix(in srgb, var(--card) 92%, transparent);
+}
+.dark .bg-white\/70, .dark .bg-white\/60 { background-color: color-mix(in srgb, var(--card) 78%, transparent); }
+.dark .bg-slate-50 { background-color: oklch(0.245 0.014 165); }
+.dark .bg-slate-50\/80, .dark .bg-slate-50\/60, .dark .bg-slate-50\/50 {
+  background-color: color-mix(in srgb, oklch(0.245 0.014 165) 85%, transparent);
+}
+.dark .bg-slate-100 { background-color: oklch(0.285 0.016 165); }
+.dark .bg-slate-900 { background-color: oklch(0.16 0.012 165); }
+
+/* borders --------------------------------------------------------------- */
+.dark .border-slate-100, .dark .border-slate-200, .dark .border-slate-300,
+.dark .border-slate-200\/80, .dark .border-slate-200\/60, .dark .border-slate-300\/80 {
+  border-color: oklch(1 0 0 / 13%);
+}
+.dark .border-slate-300 { border-color: oklch(1 0 0 / 20%); }
+
+/* slate text ------------------------------------------------------------ */
+.dark .text-slate-900, .dark .text-slate-800 { color: oklch(0.93 0.008 165); }
+.dark .text-slate-700, .dark .text-slate-600 { color: oklch(0.8 0.01 165); }
+.dark .text-slate-500 { color: oklch(0.68 0.012 165); }
+.dark .text-slate-400 { color: oklch(0.58 0.014 165); }
+
+/* gradients built on slate/emerald-50 ---------------------------------- */
+.dark .from-white { --tw-gradient-from: oklch(0.2 0.012 165); }
+.dark .from-slate-50 { --tw-gradient-from: oklch(0.2 0.012 165); }
+.dark .to-emerald-50\/40, .dark .to-emerald-50\/50 { --tw-gradient-to: color-mix(in srgb, oklch(0.25 0.03 165) 55%, transparent); }
+
+/* emerald tints ---------------------------------------------------------- */
+.dark .bg-emerald-50 { background-color: oklch(0.32 0.045 165); }
+.dark .bg-emerald-100 { background-color: oklch(0.36 0.06 165); }
+.dark .text-emerald-900, .dark .text-emerald-800 { color: oklch(0.87 0.09 165); }
+.dark .text-emerald-700 { color: oklch(0.82 0.1 165); }
+.dark .text-emerald-600 { color: oklch(0.75 0.13 165); }
+.dark .border-emerald-100, .dark .border-emerald-200 { border-color: oklch(0.6 0.1 165 / 42%); }
+.dark .border-emerald-300 { border-color: oklch(0.65 0.12 165 / 55%); }
+
+/* amber tints ------------------------------------------------------------ */
+.dark .bg-amber-50 { background-color: oklch(0.3 0.045 75); }
+.dark .bg-amber-100 { background-color: oklch(0.34 0.06 75); }
+.dark .bg-amber-50\/70 { background-color: color-mix(in srgb, oklch(0.3 0.045 75) 85%, transparent); }
+.dark .text-amber-900, .dark .text-amber-800 { color: oklch(0.87 0.1 85); }
+.dark .text-amber-700 { color: oklch(0.83 0.11 80); }
+.dark .border-amber-200, .dark .border-amber-300 { border-color: oklch(0.7 0.12 75 / 45%); }
+
+/* rose tints ------------------------------------------------------------- */
+.dark .bg-rose-50 { background-color: oklch(0.3 0.05 15); }
+.dark .bg-rose-100 { background-color: oklch(0.34 0.07 15); }
+.dark .text-rose-700 { color: oklch(0.82 0.11 15); }
+.dark .text-rose-600, .dark .text-rose-500 { color: oklch(0.76 0.13 15); }
+.dark .border-rose-200, .dark .border-rose-300, .dark .border-rose-400 { border-color: oklch(0.65 0.15 15 / 50%); }
+
+/* violet tints ----------------------------------------------------------- */
+.dark .bg-violet-50 { background-color: oklch(0.3 0.05 295); }
+.dark .text-violet-900, .dark .text-violet-800, .dark .text-violet-700 { color: oklch(0.83 0.09 295); }
+.dark .border-violet-200 { border-color: oklch(0.62 0.12 295 / 45%); }
+
+/* teal / sky / orange tints ---------------------------------------------- */
+.dark .bg-teal-50 { background-color: oklch(0.3 0.045 190); }
+.dark .bg-sky-50 { background-color: oklch(0.3 0.045 240); }
+.dark .text-sky-700 { color: oklch(0.82 0.1 240); }
+.dark .bg-orange-50 { background-color: oklch(0.3 0.05 55); }
+.dark .text-orange-900, .dark .text-orange-600 { color: oklch(0.84 0.11 60); }
+.dark .border-orange-200 { border-color: oklch(0.7 0.13 60 / 45%); }
+
+/* hero mesh + decoration ------------------------------------------------- */
+.dark .hero-mesh {
+  background-image:
+    radial-gradient(42rem 20rem at 18% -10%, rgba(16, 185, 129, 0.14), transparent 60%),
+    radial-gradient(38rem 18rem at 85% 8%, rgba(139, 92, 246, 0.10), transparent 60%),
+    radial-gradient(30rem 16rem at 55% 110%, rgba(245, 158, 11, 0.08), transparent 60%);
+}
+.dark .elp-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); }
+
+/* flip-card word faces in activities ------------------------------------- */
+.dark .flip-face-back { color: var(--foreground); }
+/* dark-round3 */

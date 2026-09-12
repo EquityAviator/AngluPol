@@ -25,6 +25,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       categoryDist,
       perfByActivity,
       reviewCountTotal,
+      forecastRows,
     ] = await Promise.all([
       db.studentSenseState.groupBy({
         by: ["status"],
@@ -76,6 +77,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         _avg: { elapsedMs: true },
       }),
       db.reviewLog.count({ where: { studentId: id } }),
+      // 7-day review forecast: all states due within the next week (bucketed
+      // by UTC day in JS — portable across SQLite/Postgres)
+      db.studentSenseState.findMany({
+        where: {
+          studentId: id,
+          nextReviewAt: { lte: new Date(now.getTime() + 7 * 24 * 3600_000) },
+          status: { notIn: ["ASSIGNED", "RETIRED"] },
+        },
+        select: { nextReviewAt: true },
+      }),
     ]);
 
     const counts: Record<string, number> = {};
@@ -129,6 +140,21 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       entry.avgMs = p._avg.elapsedMs != null ? Math.round(p._avg.elapsedMs) : entry.avgMs;
     }
 
+    // 7-day due buckets (today first)
+    const forecast: { date: string; count: number }[] = [];
+    {
+      const buckets = new Map<string, number>();
+      for (let i = 0; i < 7; i++) {
+        buckets.set(new Date(now.getTime() + i * 24 * 3600_000).toISOString().slice(0, 10), 0);
+      }
+      for (const row of forecastRows) {
+        if (!row.nextReviewAt) continue;
+        const key = row.nextReviewAt.toISOString().slice(0, 10);
+        if (buckets.has(key)) buckets.set(key, (buckets.get(key) ?? 0) + 1);
+      }
+      for (const [date, count] of buckets) forecast.push({ date, count });
+    }
+
     return jsonOk({
       student: {
         id: student.id, name: student.name, notes: student.notes, level: student.level,
@@ -144,6 +170,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         mastered: counts["MASTERED"] ?? 0,
       },
       totalReviews: reviewCountTotal,
+      forecast,
       due: dueRows.map((r) => ({
         senseId: r.senseId,
         lemma: r.sense.word.lemma,

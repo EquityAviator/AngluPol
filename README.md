@@ -84,6 +84,8 @@ docs/                       full documentation set (below)
 | [docs/MAINTENANCE.md](docs/MAINTENANCE.md) | ops runbook + troubleshooting table |
 | [docs/TESTING.md](docs/TESTING.md) | verified E2E flows + the automated test plan for CI |
 | [docs/SECURITY.md](docs/SECURITY.md) | threat model, token model, CSRF, rate limits, headers |
+| [docs/GAMIFICATION.md](docs/GAMIFICATION.md) | XP / levels / streak rules, server-side awards |
+| [docs/THEMING.md](docs/THEMING.md) | light/dark theming, next-themes setup, dark remap layer |
 
 ## Demo credentials (seeded)
 
