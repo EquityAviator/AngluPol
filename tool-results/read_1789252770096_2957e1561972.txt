@@ -1,0 +1,385 @@
+     1→     1→# Requirements-to-Implementation Checklist (Final Acceptance)
+     2→     2→
+     3→     3→Source of truth: *English–Polish Personalized English Learning Platform — Detailed Requirements* (50 requirements).
+     4→     4→Status legend: ✅ implemented & verified · 🟡 implemented with documented limitation · ℹ️ explicit non-goal.
+     5→     5→
+     6→     6→| # | Requirement | Implemented in | Verification | Status | Notes / limitation |
+     7→     7→|---|---|---|---|---|---|
+     8→     8→| 1 | Product Goal (complete platform, not MVP) | Whole repo; `docs/ARCHITECTURE.md` | Browser E2E: teacher manages students/vocab/activities/monitoring from one system; student enters via private link | ✅ | All 50 reqs addressed; phases were sequencing only |
+     9→     9→| 2 | Users (teacher auth, accountless students) | `src/lib/auth/*`, `src/app/api/auth/*`, `Student` model | UI login; student token validation (`/api/student/me`) | ✅ | Roles modeled server-side (`TEACHER`/`ADMIN` reserved) |
+    10→    10→| 3 | Platform architecture (core vs modules) | `src/lib/core/*`, `src/lib/activities/registry.ts` | tsc + registry contract; 5th-activity path documented in `docs/ACTIVITY-ARCHITECTURE.md` | ✅ | Activities never touch FSRS/vocabulary internals |
+    11→    11→| 4 | Vocabulary database (scalable, indexed, provenance) | `prisma/schema.prisma` (Word/Sense/…), indexes on cefr/pos/polish/lemma | 15,641 senses / 15,457 words loaded; search paginated <100ms | ✅ | SQLite dev, Postgres prod path documented |
+    12→    12→| 5 | Sense-based vocabulary | `Sense` model; learning state keyed by `senseId` | bank → 3 independent senses (fin. institution / river bank / tilt) each with own translation/CEFR/example; independent learning states | ✅ | 86 multi-sense words in seed data |
+    13→    13→| 6 | Vocabulary data fields | `Sense`, `SenseTranslation`, `ExampleSentence`, flags, QC fields | Sense detail dialog shows translations/examples/relations/provenance/QC | ✅ | |
+    14→    14→| 7 | Vocabulary sources & provenance | `pipeline/sources.py`, `source`/`cefrSource` columns, `sources` table | Every fact carries source name+version; exports include provenance | ✅ | FreeDict GPL/GFDL, FrequencyWords CC-BY-SA, Oxford3000 anchor |
+    15→    15→| 8 | Vocabulary processing pipeline (13 steps, Python) | `pipeline/` (sources, taxonomy, curated, process, run_all) | `python3 pipeline/run_all.py` → 15,636 active senses, 100% examples/categories/translations, report.json + manifest.json | ✅ | Deterministic, resumable, QC-flagging |
+    16→    16→| 9 | CEFR (A1–C2, sense level, confidence) | `Sense.cefr/cefrSource/cefrConfidence`; filters in search UI | CEFR chips filter; per-sense badge with confidence provenance | ✅ | 85% classified; rest = UNKNOWN (no invented precision) |
+    17→    17→| 10 | Taxonomy (~1000 categories, 3 levels, M2M) | `Category` model (1160 nodes, 1005 leaves), `SenseCategory` | Taxonomy tree browser; category filtering incl. descendants | ✅ | |
+    18→    18→| 11 | Example sentences (sense-linked, learner-safe) | `ExampleSentence` (+blanked), curated+generated origins | Fill-in-the-Blank uses sense-specific sentences; 241 curated; 71 top words upgraded | ✅ | Template-generated for long tail (documented) |
+    19→    19→| 12 | Search (indexed, paginated, filters) | `/api/teacher/vocabulary/search` | Verified: q=bank → paginated results; CEFR/category/POS/student-derived filters | ✅ | SQLite LIKE; Postgres FTS upgrade path in docs |
+    20→    20→| 13 | Student management (lifecycle) | students API + UI (create/edit/activate/deactivate/token mgmt) | UI verified; soft deactivation preserves history | ✅ | |
+    21→    21→| 14 | Student private URLs (crypto tokens) | `generateSecureToken` (32B CSPRNG), SHA-256 stored, revoke/regenerate, `/#/s/<token>` | Token shown once; revocation blocks access; rate-limited | ✅ | Fragment-based (never sent to server) |
+    22→    22→| 15 | Activity URLs (permanent/expiring/single-use) | `ActivityToken` + `/api/activity-link/*` | Server-side enforcement incl. single-use consumption | ✅ | |
+    23→    23→| 16 | Student learning states (ASSIGNED→…→MASTERED) | `learning-state.ts`, `StudentSenseState` | Live data: 22 assigned / 14 encountered / 2 learning / 3 reviewing after mixed play; teacher overrides tested | ✅ | Deterministic MASTERED rule documented |
+    24→    24→| 17 | FSRS (central, full state + history) | `src/lib/core/fsrs.ts` (FSRS-4.5), `ReviewLog` | API answer → stability 3.7145, due +4d, immutable review log; reviews endpoint | ✅ | |
+    25→    25→| 18 | Cross-activity learning | `result-processor.ts` single pipeline | Flashcards(UI)+Quiz+Memory+FillBlank(API) all updated Alice's same state (LEARNING/REVIEWING counts) | ✅ | |
+    26→    26→| 19 | Learning event system | `events.ts`, `LearningEvent`, batch endpoint, idempotency | Event stream verified: ACTIVITY_STARTED→CARD_SHOWN→ANSWER_SUBMITTED→ANSWER_CORRECT→QUESTION_COMPLETED; duplicate eventId = no-op; forbidden answer events rejected | ✅ | |
+    27→    27→| 20 | Flashcards | `flashcards-player.tsx` + module | UI play verified: flip, reveal, 4-button grading, direction chip, progress, FSRS updated | ✅ | |
+    28→    28→| 21 | Memory / Matching | `memory-player.tsx` + module | UI board: flips, practice-miss rule, server-validated pairs, score, events | ✅ | |
+    29→    29→| 22 | Multiple-choice quiz | `quiz-player.tsx` + module | Server-side grading (no answer-key leak verified), distractor generation, score/progress | ✅ | |
+    30→    30→| 23 | Fill-in-the-Blank | `fillblank-player.tsx` + module | Normalized evaluation ("  test!  " → incorrect vs "and"), correct answer reveal, hint | ✅ | |
+    31→    31→| 24 | Activity creation (selection abstraction) | `selection.ts` + creation wizard | Set/Filters/Manual/Student-derived sources; preview + count validation | ✅ | Student context required for due/difficult |
+    32→    32→| 25 | Custom vocabulary sets | `VocabularySet` + sets UI | 3 demo sets; add/remove members; reusable across activities | ✅ | Snapshot semantics for activities (documented) |
+    33→    33→| 26 | Assignments | `Assignment` + assignments API/UI | 4 demo assignments; status lifecycle; due dates; cancel/reopen/extend; activity-link generation | ✅ | |
+    34→    34→| 27 | Teacher dashboard | `dashboard-view.tsx` | KPIs, state pipeline, live sessions, events, CEFR distribution — same core data | ✅ | |
+    35→    35→| 28 | Student profile | `student-profile-view.tsx` + profile API | States, due, difficult, sessions, assignments, distributions, performance, events | ✅ | Reviews audit tab documented as future polish |
+    36→    36→| 29 | Teacher learning controls | states bulk API + profile UI | MARK_KNOWN/MARK_UNKNOWN/FORCE_*/RESET/REMOVE/OVERRIDE; override precedence (until next review) | ✅ | |
+    37→    37→| 30 | Student dashboard | `dashboard-view.tsx` (student) | Assignments, due card, quick practice launchers, progress; simple learner hierarchy | ✅ | |
+    38→    38→| 31 | Live teacher mirror (state sync, no media) | `mini-services/realtime-service`, monitor UI | "Live · realtime" pill; board state synchronized; **no camera/mic/screen code anywhere** (Permissions-Policy denies capture) | ✅ | |
+    39→    39→| 32 | Live Memory | mirror projection `{cards, states, score}` | Teacher saw flipped/matched/failed cards + mistakes during play | ✅ | Version monotonicity enforced |
+    40→    40→| 33 | Live Flashcards | mirror projection `{front, back, revealed, index}` | Projection renders when student plays | ✅ | |
+    41→    41→| 34 | Live Quiz | mirror projection `{prompt, options, selected, correct, answered}` | Correct index revealed only after `answered` | ✅ | |
+    42→    42→| 35 | Real-time infrastructure | socket.io :3003 behind Caddy (`/?XTransformPort=3003`), internal shared-secret auth | engine.io handshake via gateway; publish validated (`mirror.published` log w/ studentId); reconnect resync (`monitor:sync`) | ✅ | Authoritative state persisted in DB (`progress`+`mirrorVersion`) |
+    43→    43→| 36 | Responsive design | student UI mobile-first; teacher usable ≥1024px | 375px student screenshot: bottom tabs, stacked cards, 44px targets | ✅ | |
+    44→    44→| 37 | Import / Export (CSV/Excel/JSON) | `/api/teacher/export`, `/api/teacher/import` | Round-trip verified: JSON 12MB / CSV 3.8MB / XLSX 12MB exports; import validation (row-level errors) + commit | ✅ | Master vocab only; never exports student data |
+    45→    45→| 38 | Database (relational, migrations, PG) | `prisma/schema.prisma`, `prisma/migrations/0001_init/migration.sql` | All domain concepts persisted w/ FKs + indexes | 🟡 | Prod = Postgres via one-time provider switch + baseline migration (docs/MIGRATIONS.md §3) |
+    46→    46→| 39 | Backups (automated, restorable) | `scripts/backup.sh`, `restore.sh`, `verify-restore.sh`, `docs/BACKUPS.md` | Backup ran (SQLite snapshot + files archive); **restore drill PASSED** (integrity + row counts) | ✅ | Postgres pg_dump path in script; schedule via cron documented |
+    47→    47→| 40 | Security baseline | middleware headers, rate limits, zod validation, scrypt, isolation | CSP/X-Frame/Permissions-Policy verified; CSRF header enforced (tested negative); rate limits on auth/token/import/export | ✅ | |
+    48→    48→| 41 | Teacher authentication | scrypt passwords, opaque session cookies, logout, change password | Login/logout/401 verified; constant-shape errors | ✅ | 2FA explicitly out of scope |
+    49→    49→| 42 | Privacy & data isolation | `assertStudentOwnership`, bearer-scoped queries | Assignment/session access cross-checked; 403 on foreign resources | ✅ | |
+    50→    50→| 43 | Recommended technology (documented deviation) | `docs/ARCHITECTURE.md` ADR | Next.js route handlers instead of FastAPI (sandbox mandate) — domain core isolated for portability | 🟡 | Deviation documented with trade-offs |
+    51→    51→| 44 | Modular activity architecture | `ActivityModule` contract | 4 modules implement identical interface; add-5th-activity guide | ✅ | |
+    52→    52→| 45 | Future extensibility | activity registry, generic sense model, `direction` field, EVENT payload extension | New activities need no core rewrites; multi-language hooks in schema design | ✅ | |
+    53→    53→| 46 | Implementation phases | worklog sequencing | All 10 phase-equivalents delivered (vocab→core→backend→dashboards→activities→mirror→hardening) | ✅ | |
+    54→    54→| 47 | Testing | browser E2E (golden paths verified), `docs/TESTING.md` plan | assign→play→event→FSRS→dashboard verified live; restore drill passed | 🟡 | Automated suites specified in docs/TESTING.md (sandbox forbids test code) — documented limitation |
+    55→    55→| 48 | Documentation | `docs/` (16 docs) + README | Architecture/DB/API/Install/Deploy/Env/Migrations/Backups/Activities/Events/FSRS/Realtime/Maintenance/Pipeline/Security/Testing | ✅ | |
+    56→    56→| 49 | Source code ownership | complete repo | schema+migrations+pipeline+scripts+configs+docs+data artifacts all in repo; no private deps | ✅ | |
+    57→    57→| 50 | Definition of Done & exclusions | this checklist | every subsystem above verified | ✅ | ℹ️ Audio/pronunciation intentionally absent (no audio DB/files/playback/management) per §50 |
+    58→    58→
+    59→    59→## Known limitations (all documented)
+    60→    60→1. **Automated test suites** — spec §47 asks for unit/integration/e2e code; the delivery environment prohibits test code. Full test plan + case tables: `docs/TESTING.md`. Core golden paths were verified live in-browser (this document, column "Verification").
+    61→    61→2. **Backend runtime** — Next.js route handlers instead of FastAPI (environment constraint). Domain logic isolated in `src/lib/core` + `src/lib/activities`; a FastAPI port is mechanical. ADR: `docs/ARCHITECTURE.md`.
+    62→    62→3. **Production DB** — dev runs SQLite; Postgres requires the documented one-time provider switch (`docs/MIGRATIONS.md`).
+    63→    63→4. **CEFR coverage** — 85% of senses carry a level (heuristic LOW-confidence for non-curated words); the rest are honestly `UNKNOWN` per the "no invented precision" rule.
+    64→    64→5. **Template-generated examples** — long-tail senses use grammatical but simple generated sentences; curated set covers the highest-frequency words.
+    65→    65→
+    66→    66→---
+    67→    67→
+    68→    68→## Post-delivery enhancements & fixes (maintenance log)
+    69→    69→
+    70→    70→### Round 2 — QA + gamification + styling (this round)
+    71→    71→
+    72→    72→**Bugs found by browser QA and fixed:**
+    73→    73→1. **Answer pipeline stall + silent event loss (critical)** — `appendEvents`
+    74→    74→   wrote inside `db.$transaction` via the global `db` client → SQLite write-lock
+    75→    75→   contention made every answer take ~15s AND the swallowed errors dropped all
+    76→    76→   `ANSWER_*` events (event log/analytics hole). Fix: transaction-scoped client
+    77→    77→   (`tx`) passed through; non-P2002 errors now surface. Verified: answer
+    78→    78→   latency 15.1s → 0.29s; events persist for all four activities.
+    79→    79→2. **Dashboard accuracy double-percentage** (3330%) — client re-multiplied the
+    80→    80→   already-percent API value; fixed.
+    81→    81→3. **Flashcards header counters froze** — `reportProgress` was only called at
+    82→    82→   completion; now per answer (quiz/fillblank had the same variant — fixed).
+    83→    83→4. **Function-word data quality** — pipeline curated translations now always
+    84→    84→   win primacy (`of → z, ze (dopełniacz)`, `to → do (kierunek), dla (cel)`,
+    85→    85→   `see → widzieć, zobaczyć`); loader repairs existing rows idempotently
+    86→    86→   (36 senses repaired); quiz distractor guard prevents ambiguous option sets
+    87→    87→   ("z, ze" vs "z, ze (dopełniacz)").
+    88→    88→
+    89→    89→**New features (spec-extending, core-owned):**
+    90→    90→- **XP / levels / study streaks** (`src/lib/core/gamification.ts`,
+    91→    91→  `docs/GAMIFICATION.md`): server-side awards on session completion; student
+    92→    92→  dashboard strip; completion-screen award + level-up; teacher students table
+    93→    93→  "Motivation" column + profile chips; per-student CSV report includes XP.
+    94→    94→- **Per-student CSV progress report** — `GET /api/teacher/students/:id/report`.
+    95→    95→- **Quiz keyboard shortcuts** (1–4 answer, H hint) with visible kbd badges;
+    96→    96→  **Fill-in-the-Blank Enter-to-advance** after feedback.
+    97→    97→- **Resume ACTIVE/PAUSED sessions** from the student dashboard history.
+    98→    98→- **Public landing stats** — `GET /api/teacher/public-stats` (aggregate counts
+    99→    99→  only, rate-limited 30/min).
+   100→   100→
+   101→   101→**Styling details:**
+   102→   102→- Home: animated gradient-mesh hero, floating flashcard visual, count-up stat
+   103→   103→  band, staggered section reveals, per-feature tinted icon chips.
+   104→   104→- Shared `StatCard` (hover lift + top accent + icon chip) and `EmptyState`
+   105→   105→  (icon slot, soft background) upgraded platform-wide.
+   106→   106→- Teacher login card polish; activity players show keyboard hints.
+   107→   107→- All animations respect `prefers-reduced-motion`.
+   108→   108→
+   109→   109→### Round 9 — live-mirror E2E proof + achievements + accuracy strip
+   110→   110→
+   111→   111→**QA verification (no open bugs):**
+   112→   112→- Two-browser-context live-monitor E2E **through the Caddy gateway** (pending
+   113→   113→  since round 7): teacher tab watched a student tab practice flashcards in
+   114→   114→  real time — mirror version incremented, "Live · realtime" badge, full event
+   115→   115→  chain (activity started → card shown → answer submitted → answer correct →
+   116→   116→  question completed → card shown). Polling fallback remains by design on
+   117→   117→  direct :3000 access.
+   118→   118→- All 9 teacher views + student dashboard + flashcards practice re-swept at
+   119→   119→  1280px and 375px, light + dark; zero page errors; tsc 0 / eslint 0.
+   120→   120→
+   121→   121→**QA-driven fix:**
+   122→   122→- **Student session recovery** — entering a mangled/stale deep link
+   123→   123→  (e.g. `#/s/dashboard`) used to overwrite AND clear the still-valid
+   124→   124→  sessionStorage token → dead-end error card. `enter()` now keeps a recovery
+   125→   125→  anchor: if the URL token fails but the previously validated token in this
+   126→   126→  tab still authenticates, the app silently restores that session and
+   127→   127→  navigates back to the private URL. Verified live (garbage token → recovered
+   128→   128→  to Alice's dashboard).
+   129→   129→
+   130→   130→**New features:**
+   131→   131→- **Student achievements** (8 milestone badges; `docs/GAMIFICATION.md`):
+   132→   132→  pure core function over server-aggregated stats; served on the student
+   133→   133→  dashboard API; grid UI with unlocked/locked tiles, progress bars and a
+   134→   134→  "closest badge" hint.
+   135→   135→- **Per-activity accuracy strip** under the teacher heatmap:
+   136→   136→  `GET /api/teacher/heatmap` now also returns `byActivity`
+   137→   137→  (`{activityType, answers, accuracy}` for the same window); UI shows one
+   138→   138→  tile per activity with a color-coded accuracy bar (≥85 emerald / ≥60 amber /
+   139→   139→  <60 rose).
+   140→   140→
+   141→   141→**Styling details:**
+   142→   142→- Student level medallion upgraded to a **conic-gradient XP ring** (exact
+   143→   143→  level progress visible at a glance; dark-mode track via `--xp-ring-track`).
+   144→   144→- Badge tiles: unlocked = emerald gradient + hover shine sweep + pop-in;
+   145→   145→  locked = dashed + grayscale icon + amber progress bar; staggered entrance.
+   146→   146→- Defined the previously-referenced-but-missing `elp-pop` keyframes (reduced-
+   147→   147→  motion aware); new dark remaps (`bg-slate-200`, `bg-slate-50/70`,
+   148→   148→  `text-emerald-200`) documented in `docs/THEMING.md`.
+   149→   149→
+   150→   150→### Round 10 — teacher achievement visibility + leaderboard + system theme
+   151→   151→
+   152→   152→**QA verification (no open bugs beyond the mobile fix below):**
+   153→   153→- Full browser sweep: home → teacher login → dashboard → all 9 teacher views →
+   154→   154→  student link → dashboard → My words; light + dark; tsc 0 / eslint 0; dev.log
+   155→   155→  clean.
+   156→   156→
+   157→   157→**QA-driven fix:**
+   158→   158→- **Mobile horizontal overflow (375px) on the teacher dashboard** — the
+   159→   159→  live-sessions/recent-events grid items (shadcn Cards) had `min-width:auto`,
+   160→   160→  so the truncate-rows' intrinsic min-content (≈389px) widened the grid track
+   161→   161→  → page scrollWidth 455 at 375px. Fix: `[&>*]:min-w-0` on the grid. Swept
+   162→   162→  all 9 teacher routes + student profile + student views at 375px afterwards:
+   163→   163→  all clean.
+   164→   164→
+   165→   165→**New features:**
+   166→   166→- **Teacher achievement visibility** — shared loader
+   167→   167→  (`src/lib/achievement-stats.ts`) computes the exact same badge stats the
+   168→   168→  student dashboard uses: students table Motivation column gains an
+   169→   169→  `unlocked/total` medal chip; student profile gains a header chip + an
+   170→   170→  "Achievements" card (compact tiles, progress bars) on the Overview tab;
+   171→   171→  profile API returns the full `achievements` view list.
+   172→   172→- **Teacher-only class leaderboard** — `GET /api/teacher/leaderboard`
+   173→   173→  (+ dashboard card): ranks active students by graded answers over the
+   174→   174→  window with accuracy bars, XP, streak flame chips, completed sessions;
+   175→   175→  rank 1–3 medal styling + crown for #1; rows link to profiles. Students
+   176→   176→  never see rankings (privacy-gated by design, documented).
+   177→   177→- **System theme option** — `enableSystem` on the ThemeProvider; the toggle
+   178→   178→  now cycles light → dark → system (Sun/Moon/Monitor icons) with an emerald
+   179→   179→  dot marking "following system". Verified with media emulation
+   180→   180→  (`set media dark` → system state renders dark).
+   181→   181→
+   182→   182→**Styling details:**
+   183→   183→- Leaderboard medal chips (gold/silver/bronze gradients), amber #1 activity
+   184→   184→  bar, crown icon, studied-today flame chips, staggered row entrances.
+   185→   185→- Profile badge mini-tiles share one icon catalog with the student card
+   186→   186→  (`src/components/shared/badge-icons.ts`) — identical artwork both sides.
+   187→   187→- Theme toggle hover scale + distinct icon per state.
+   188→   188→
+   189→   189→### Round 11 — weekly digest + student training mix + needs-attention feed
+   190→   190→
+   191→   191→**Status assessment / QA:**
+   192→   192→- Discovered and verified an **unlogged partial round** (commit `028ad55`):
+   193→   193→  weekly digest CSV API + teacher "Digest CSV" button, student "Your training
+   194→   194→  mix" accuracy strip, per-view `document.title` hook
+   195→   195→  (`src/lib/use-document-title.ts`), `LIVE_WINDOW_MS` UI constant extracted to
+   196→   196→  `src/lib/ui-config.ts`, SVG favicon + richer root metadata. All of it
+   197→   197→  verified working (digest curl-checked incl. BOM + class totals row; training
+   198→   198→  mix rendered on Alice's dashboard; tab titles update per view) — this entry
+   199→   199→  documents that work plus the round-11 additions below.
+   200→   200→- Full QA sweep re-run: services healthy (:3000/:3003/:81), home → teacher
+   201→   201→  login → dashboard → student dashboard → practice dialog → flashcards loop
+   202→   202→  (flip → grade → summary with XP/streak) → exit; 375px sweep clean;
+   203→   203→  light + dark screenshots; tsc 0 errors in src/, eslint 0.
+   204→   204→
+   205→   205→**New features:**
+   206→   206→- **Weekly teacher digest CSV** — `GET /api/teacher/digest?days=7|14|30`:
+   207→   207→  one row per student (answers, accuracy, sessions completed, XP, streak,
+   208→   208→  studied-today, full learning-state pipeline, due-now + due-next-7-days,
+   209→   209→  badges unlocked/total, strongest activity at ≥3-answer sample) plus an
+   210→   210→  `ALL STUDENTS` totals row; UTF-8 BOM keeps Polish names safe in Excel.
+   211→   211→  Dashboard button opens a **window dropdown** (weekly / biweekly / monthly).
+   212→   212→- **"Needs attention" coaching feed** — `GET /api/teacher/attention`
+   213→   213→  (+ dashboard card directly under the KPIs): per-student signals —
+   214→   214→  `STRUGGLING` (<60% accuracy over ≥5 graded answers, high), `GONE_QUIET`
+   215→   215→  (active but no graded answers in the window, high), `STREAK_AT_RISK`
+   216→   216→  (has a streak but hasn't studied today, medium), `DUE_BACKLOG` (≥15 due
+   217→   217→  now, medium); severity-sorted rows with per-signal chips, tooltips and
+   218→   218→  click-through to the profile; gradient "All clear" empty state. Complements
+   219→   219→  the leaderboard (who's on top) by answering "who needs me today?".
+   220→   220→
+   221→   221→**Styling details:**
+   222→   222→- Attention rows: severity-coded left edge (rose=high / amber=medium),
+   223→   223→  per-kind tinted chips with icons, hover lift + underline, staggered
+   224→   224→  `elp-rise` entrance, count pill in the header.
+   225→   225→- KPI stat cards now enter with a staggered `elp-rise` cascade (reduced-motion
+   226→   226→  users get the plain row).
+   227→   227→- Digest dropdown: labeled menu group with calendar icon, per-window
+   228→   228→  "weekly/biweekly/monthly" hints, emerald outline trigger consistent with the
+   229→   229→  leaderboard card.
+   230→   230→
+   231→   231→### Round 12 — tunable coaching thresholds + session management + nudge action
+   232→   232→
+   233→   233→**Status assessment / QA:**
+   234→   234→- All services healthy (:3000 next-server, :3003 realtime, :81 Caddy gateway);
+   235→   235→  tsc 0 errors in src/, eslint 0; browser sweep: home → teacher login →
+   236→   236→  dashboard (KPIs / needs-attention / heatmap / accuracy strip / pipeline /
+   237→   237→  live sessions) → student dashboards → practice dialog (scope counts intact)
+   238→   238→  → flashcards loop (flip → grade → counters) — no regressions.
+   239→   239→- QA observation turned into this round's feature work: the live-sessions list
+   240→   240→  accumulates stale idle sessions (20 at QA time) with no teacher-side way to
+   241→   241→  close them.
+   242→   242→
+   243→   243→**New features:**
+   244→   244→- **Per-teacher coaching thresholds** — new `TeacherSettings` table (JSON-in-
+   245→   245→  String, Postgres-portable) + `GET/PUT /api/teacher/settings/attention`
+   246→   246→  (zod-validated, clamped 30–90 % / 3–20 answers / 5–100 words); the
+   247→   247→  attention feed reads through `getAttentionConfig()` so tuned values always
+   248→   248→  match the computed signals; response now carries the `thresholds` used.
+   249→   249→  Settings view gains a "Coaching signals" card: three sliders sharing ranges
+   250→   250→  with the server, live value pills (emerald when dirty), a preview strip
+   251→   251→  that applies the draft to the live feed ("1 student is flagged: Bartek
+   252→   252→  Nowak"), Save / Reset-to-defaults, `custom` chip when values differ from
+   253→   253→  defaults.
+   254→   254→- **Teacher session close** — `POST /api/teacher/sessions/:id/close` marks an
+   255→   255→  ACTIVE/PAUSED session ABANDONED (events preserved; 404 unknown, 409 already
+   256→   256→  closed); live-sessions rows get a hover-revealed × button with a confirm
+   257→   257→  dialog ("nothing is deleted, but the student can't resume this run"),
+   258→   258→  success toast and automatic dashboard refresh.
+   259→   259→- **Nudge quick action** — every "Needs attention" row carries a hover-visible
+   260→   260→  send button: confirm dialog explains the old link stops working, then mints
+   261→   261→  a fresh private URL and copies it to the clipboard ("Fresh link copied for
+   262→   262→  Bartek — paste it into a message"), with a graceful fallback toast when the
+   263→   263→  clipboard is blocked.
+   264→   264→
+   265→   265→**Styling details:**
+   266→   266→- Slider rows: emerald thumbs via `[&_[role=slider]]` arbitrary variants,
+   267→   267→  `focus-within` card accent, min/max micro-labels, pill suffix spacing.
+   268→   268→- Hover-revealed icon buttons (close = rose tint, nudge = emerald tint) with
+   269→   269→  focus-visible fallbacks for keyboard users.
+   270→   270→- `custom` amber chip, gradient preview strip with gauge icon, staggered
+   271→   271→  `elp-rise`/`elp-pop` entrances retained; dark + light verified by
+   272→   272→  screenshot; 375px sweep clean (settings + dashboard scrollWidth = 375).
+   273→   273→
+   274→   274→**Verification:** PUT invalid → 422 with per-field issue; unauth → 401;
+   275→   275→close flow 200 → 409 on repeat → 404 unknown (curl); browser-verified save →
+   276→   276→attention feed thresholds change, reset restores 60/5/15; close removes the
+   277→   277→row and refreshes the dashboard; nudge dialog cancel + generate paths both
+   278→   278→exercised; Bartek's demo link regenerated and `data/processed/demo-links.json`
+   279→   279→updated.
+   280→   280→
+   281→   281→### Round 13 — weekend grace + hover activity preview + profile coaching banner
+   282→   282→
+   283→   283→**Status assessment / QA:**
+   284→   284→- All services healthy; tsc 0 in src/, eslint 0. Browser regression sweep
+   285→   285→  (home → teacher dashboard → student dashboards → practice loop) clean.
+   286→   286→- **QA-driven bug found & fixed:** attention-row click navigated to
+   287→   287→  `/t/students/<id>` → outer router 404. A latent bug from round 11 that
+   288→   288→  survived because rounds 12's QA exercised the nudge button but not the
+   289→   289→  row click itself. Fixed to `/teacher/students/<id>` (matches every other
+   290→   290→  card); row click now lands on the profile (verified in browser).
+   291→   291→
+   292→   292→**New features:**
+   293→   293→- **Weekend grace for STREAK_AT_RISK** — the signal never fires on Sat/Sun
+   294→   294→  (UTC); the streak counter itself is untouched. Card description documents
+   295→   295→  it ("Streak nudges pause on weekends").
+   296→   296→- **Hover activity preview** — hovering an attention row opens a popover:
+   297→   297→  "Last seen" line (from new `lastAccessAt` field on each row) + the last 4
+   298→   298→  graded answers (lemma, activity chip, ✓right/✗miss, relative time), lazy
+   299→   299→  per-student fetch via the existing events API with a client cache, loading
+   300→   300→  skeleton, empty + error states, and a jump link to the full profile.
+   301→   301→  **Fix during verification:** initial filter (`correct != null`) triple-
+   302→   302→  counted each answer (SUBMITTED/…CORRECT/…COMPLETED all carry the flag) —
+   303→   303→  now filters to `ANSWER_CORRECT`/`ANSWER_INCORRECT` (exactly one per answer).
+   304→   304→- **Profile coaching banner** — `/api/teacher/attention?studentId=` filter +
+   305→   305→  new `ProfileCoachingSignals` banner at the top of the profile Overview tab:
+   306→   306→  severity-coded left edge, amber alert tile, "Live from the dashboard feed ·
+   307→   307→  last opened their link 3m ago", the same chips as the dashboard (one shared
+   308→   308→  `attention-signal.tsx` module now renders chips for both surfaces).
+   309→   309→
+   310→   310→**Styling details:**
+   311→   311→- Popover: `w-80` frosted surface (light `bg-white/95` / dark `#182420/95` +
+   312→   312→  backdrop-blur), skeleton pulse rows, mini event icons matching the
+   313→   313→  dashboard event feed, emerald jump-link hover underline.
+   314→   314→- Banner: gradient-free severity system (rose/amber edge + amber tile),
+   315→   315→  `elp-rise` entrance, `role=status` for SRs.
+   316→   316→- Signal chips/KIND_META extracted to `src/views/teacher/attention-signal.tsx`
+   317→   317→  (single artwork source for dashboard + profile).
+   318→   318→
+   319→   319→**Verification:** curl — weekend dow observed (Saturday, no streak signal),
+   320→   320→`lastAccessAt` present, `?studentId=` filter returns exactly one row,
+   321→   321→thresholds restored to 60/5/15 after testing; browser — hover preview in
+   322→   322→light + dark (empty state on Bartek pre-practice, populated + deduped after a
+   323→   323→real practice run through the student UI), profile banner renders on a
+   324→   324→flagged student and stays absent on clean ones, row-click 404 regression
+   325→   325→fixed, 375px sweep (dashboard/settings/students/monitor = 375), tsc 0,
+   326→   326→eslint 0.
+   327→   327→
+   328→   328→### Round 14 — profile activity timeline + due-backlog composition + weekly digest card
+   329→   329→
+   330→   330→**Status assessment / QA:**
+   331→   331→- All services healthy (:3000/:3003/:81); tsc 0 in src/, eslint 0. Browser
+   332→   332→  sweep via gateway: home → teacher login → dashboard (KPIs/heatmap/attention)
+   333→   333→  → student dashboards → profile tabs → practice-adjacent views — clean.
+   334→   334→- **QA-driven bug found & fixed:** session/assignment scores rendered as
+   335→   335→  `Math.round(score * 100)` although the DB stores 0–100 percentages →
+   336→   336→  completed rows displayed "10000%" (profile Sessions tab, Assignments view).
+   337→   337→  A latent bug since those tables shipped; every other score renderer was
+   338→   338→  correct. Fixed both + added regression-safe `scoreToneClass`.
+   339→   339→
+   340→   340→**New features:**
+   341→   341→- **Profile Activity timeline tab** — chronological event stream per student:
+   342→   342→  vertical rail with per-event glyphs (✓/✗ answers, matches, card shown,
+   343→   343→  session started/paused/finished), day grouping (Today/Yesterday/date) with
+   344→   344→  day chips + per-day counts, lemma — polish pairs, response times (⏱),
+   345→   345→  activity chips, time-of-day column. Scope filter (Answers only / Full
+   346→   346→  activity — full mode also shows lifecycle moments, ANSWER_SUBMITTED
+   347→   347→  excluded to avoid duplicate answer rows) + activity-type filter + live
+   348→   348→  accuracy summary pill of the events in view. Backed by keyset pagination
+   349→   349→  (`before` cursor + "Load earlier activity"), `max-h` scroll region.
+   350→   350→  Events API extended: `activityType` filter, `before`/`nextCursor`, `polish`
+   351→   351→  (primary translation); fully backward compatible (additive fields).
+   352→   352→- **Due-backlog composition** — attention rows with DUE_BACKLOG now carry
+   353→   353→  `dueComposition` (top-3 CEFR buckets of the student's due words); the
+   354→   354→  dashboard hover preview renders "Backlog by level" chips (emerald A/amber
+   355→   355→  B/violet C) under the recent answers, answering "what kind of work is
+   356→   356→  piling up?".
+   357→   357→- **Weekly digest card (Data view)** — the round-11 digest CSV gains a live
+   358→   358→  workflow: window pills (7/14/30 d), JSON preview endpoint (`format=json`),
+   359→   359→  in-card per-student table with tone-coded accuracy + emerald class-totals
+   360→   360→  footer, **"Copy text summary"** composing a paste-ready email/LMS digest
+   361→   361→  (clipboard-blocked fallback toast), and CSV download. Card carries its own
+   362→   362→  privacy note (student names + aggregates, teacher-only) and sits outside
+   363→   363→  the "master vocabulary only" export section deliberately.
+   364→   364→
+   365→   365→**Styling details:**
+   366→   366→- Shared `scoreToneClass` (emerald ≥75 / amber ≥50 / rose below, explicit
+   367→   367→  dark: pairs) adopted by the Sessions tab, Assignments table and digest
+   368→   368→  card — one accuracy palette across the app.
+   369→   369→- Timeline rail + glyph system, day chips + gradient separators, scope
+   370→   370→  pills, CEFR composition chips, digest pills/table/footer (see THEMING.md
+   371→   371→  round-14 inventory for the full dark-mode map).
+   372→   372→
+   373→   373→**Verification:** curl — digest JSON + CSV regression (BOM, columns, totals
+   374→   374→row intact, 3/2-day clamp), events API (`activityType`, `before`/`nextCursor`
+   375→   375→page 2 strictly older, invalid cursor ignored), attention `dueComposition`
+   376→   376→ exercised via temporarily lowered threshold + temporarily-due states (SQL
+   377→   377→snapshot → verify → restore; thresholds back to 60/5/15, feed all-clear
+   378→   378→afterwards); browser — timeline tab in light + dark (answers/full scope,
+   379→   379→response times, day grouping), sessions score cell "100%" (was 10000%),
+   380→   380→assignments score "100%", hover popover shows "Backlog by level B1 ×5",
+   381→   381→digest preview + summary text verified via clipboard stub (headless
+   382→   382→clipboard-blocked fallback toast also exercised), 375px sweep (dashboard/
+   383→   383→students/data/settings/monitor/profile + Activity tab = 375 exactly), tsc 0,
+   384→   384→eslint 0, dev.log clean.
+   385→   385→

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --fill: #e4e8e6;
+    --fill2: #ebeeed;
+    --border: #b8cfc4;
+    --accent: #2a8759;
+    --deep: #335042;
+    --text: #1a1c1b;
+    --muted: #5b655f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #ffffff; font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif; }
+  .canvas { width: 1200px; height: 860px; position: relative; background: #ffffff; padding: 24px 40px; }
+  .layer-label {
+    font-size: 20px; font-weight: 700; letter-spacing: 2.5px; color: var(--muted);
+    text-transform: uppercase; margin: 0 0 10px 4px;
+  }
+  .row { display: flex; gap: 40px; justify-content: center; position: relative; }
+  .node {
+    border: 2px solid var(--border); border-radius: 10px; background: var(--fill2);
+    padding: 18px 26px; text-align: center; flex: 1 1 auto; min-width: 300px; max-width: 480px;
+  }
+  .node h3 { font-size: 30px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .node p { font-size: 22px; color: var(--muted); line-height: 1.35; }
+  .node.core { background: #e7f0eb; border-color: var(--accent); border-width: 3px; }
+  .node.core h3 { color: var(--deep); }
+  .node.module { background: var(--fill); }
+  .arrow-v {
+    display: flex; justify-content: center; gap: 340px; height: 56px; position: relative;
+  }
+  .arrow-v.single { justify-content: flex-end; padding-right: 268px; }
+  .arr { position: relative; width: 3px; background: var(--deep); height: 100%; }
+  .arr::after {
+    content: ''; position: absolute; bottom: -2px; left: -6px;
+    border-left: 8px solid transparent; border-right: 8px solid transparent;
+    border-top: 12px solid var(--deep);
+  }
+  .arr.dashed { background: repeating-linear-gradient(180deg, var(--accent) 0 8px, transparent 8px 14px); }
+  .arr.dashed::after { border-top-color: var(--accent); }
+  .alabel {
+    position: absolute; top: 14px; font-size: 22px; color: var(--deep); font-weight: 600;
+    background: #ffffff; padding: 0 10px; white-space: nowrap;
+  }
+  .hrow { display: flex; align-items: center; justify-content: center; gap: 0; height: 64px; position: relative; }
+  .harrow { display: flex; align-items: center; position: relative; }
+  .hline { width: 200px; height: 3px; background: var(--accent); position: relative; }
+  .hline::after {
+    content: ''; position: absolute; right: -2px; top: -7px;
+    border-top: 8px solid transparent; border-bottom: 8px solid transparent;
+    border-left: 13px solid var(--accent);
+  }
+  .hlabel {
+    position: absolute; top: -34px; left: 50%; transform: translateX(-50%);
+    font-size: 22px; font-weight: 600; color: var(--accent); white-space: nowrap;
+  }
+  .side-gap { width: 300px; }
+  .infra .node { max-width: 520px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+
+  <div class="layer-label">Clients</div>
+  <div class="row">
+    <div class="node"><h3>Teacher Browser</h3><p>Teacher Studio &middot; live monitor &middot; analytics</p></div>
+    <div class="node"><h3>Student Browser</h3><p>Private-link access &middot; activities &middot; progress</p></div>
+  </div>
+
+  <div class="arrow-v">
+    <div class="arr"><span class="alabel" style="left:-96px;">HTTPS / session cookie</span></div>
+    <div class="arr dashed"><span class="alabel" style="left:-88px; color:var(--accent);">Bearer token</span></div>
+  </div>
+
+  <div class="layer-label">Application &amp; Realtime Tier</div>
+  <div class="row">
+    <div class="node"><h3>Application Server</h3><p>Next.js route handlers &middot; authentication &middot; sessions &middot; grading API</p></div>
+    <div class="node"><h3>Realtime Service</h3><p>socket.io sidecar &middot; live classroom mirroring &middot; fail-closed auth</p></div>
+  </div>
+
+  <div class="arrow-v">
+    <div class="arr"><span class="alabel" style="left:-176px;">build / grade requests</span></div>
+  </div>
+
+  <div class="layer-label">Domain Layer &mdash; Strict Separation</div>
+  <div class="row">
+    <div class="node module"><h3>Activity Modules</h3><p>Flashcards &middot; Memory &middot; Quiz &middot; Fill-in-the-Blank</p></div>
+    <div class="harrow"><div class="hline"><span class="hlabel">graded answers only</span></div></div>
+    <div class="node core"><h3>Core Learning Kernel</h3><p>FSRS scheduler &middot; learning states &middot; events &middot; sessions</p></div>
+  </div>
+
+  <div class="arrow-v single">
+    <div class="arr"><span class="alabel" style="left:-86px;">persistence</span></div>
+  </div>
+
+  <div class="layer-label infra">Data &amp; Content Tier</div>
+  <div class="row infra">
+    <div class="node"><h3>Vocabulary Pipeline</h3><p>Python data processing &middot; exports &middot; quality control</p></div>
+    <div class="harrow"><div class="hline"><span class="hlabel">loads vocabulary</span></div></div>
+    <div class="node"><h3>Database</h3><p>PostgreSQL in production &middot; SQLite in development</p></div>
+  </div>
+
+</div>
+</body>
+</html>

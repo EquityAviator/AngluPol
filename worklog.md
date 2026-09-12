@@ -430,3 +430,26 @@ Stage Summary:
 - Platform remains 50/50 per docs/REQUIREMENTS-CHECKLIST.md; round 14 closes all three round-13 recommendations, fixes the last known numeric-rendering bug, and adds the platform's richest per-student surface (activity timeline).
 - Known notes: timeline day grouping is viewer-local (presentation-only; all server day logic stays UTC); "Answers only" scope counts MATCH_* as answers (mirrors heatmap/leaderboard semantics); digest JSON is capped at the same 200-student take as the CSV; server enforces dueBacklogMin ≥ 5 (ATTENTION_LIMITS) — the UI slider min already matched.
 - Recommended next round: two-browser-context live-monitor E2E capture through the gateway (still open from earlier rounds); timeline could gain type-filter chips (answers/cards/questions) if teachers want narrower slices; digest text summary could include the attention feed's top signals for a true "check-in letter"; consider system-theme option (enableSystem) once dark QA is complete — the theme cycle button already exposes it.
+
+---
+Task ID: 15
+Agent: Z.ai Code (main session)
+Task: Produce a comprehensive client-facing PDF document covering every module of the AngluPol platform (what / how / why + full functionalities), authored by Muhammad Hamza Mushtaq, with no vendor/tool branding in the deliverable.
+
+Work Log:
+- Loaded pdf skill; routed to Report brief (ReportLab). Read briefs/report.md fully plus mandatory assets: configs/fonts.md, typesetting/cover.md, palette.md, overflow.md, charts.md.
+- Launched Explore agent to digest worklog.md, all 19 docs, prisma schema, and source inventory into a module-by-module client-facing digest (A-L sections).
+- Generated cascade palette (design_engine palette-cascade --intent nature --mode minimal --seed 7): green family, all tier constraints pass; saved reportlab + css variants.
+- Built cover (Template 01 HUD, 794x1123): kicker / 2-line hero / summary / author meta / footer; fixed S3.1 hero overflow (52pt -> 42pt) and nested-span false overlap (split into sibling divs); poster_validate check-html PASS, cover_validate.js PASS; rendered via html2poster.js --width 794px.
+- Created architecture diagram (HTML/CSS, 9 nodes, low-saturation fills, adjacent-layer connectors) -> Playwright screenshot @2x = 2400px PNG (assets/architecture.png + screenshot.js).
+- Created 2 matplotlib charts per charts.md: requirements donut (hole 0.35, fig-level legend, center total) and knowledge-base coverage horizontal bars (values labeled, grid removed, spines pruned).
+- Wrote generate_body.py (~1650 lines): FreeSerif family + install_font_fallback, TocDocTemplate + multiBuild with clickable bookmark keys, 17 chapters + 3 appendices, 25+ striped tables (Paragraph cells, proportional widths, repeatRows=1, hAlign CENTER), stat callout rows, accent-left-border callouts, CondPageBreak orphan control, safe_keep_together, header/footer canvas (author = Muhammad Hamza Mushtaq), PDF metadata authored to Muhammad Hamza Mushtaq.
+- merge_final.py: cover + body via pypdf, normalized to exact A4 (0.1pt tolerance after QA flagged 0.6pt drift), metadata Author/Creator = Muhammad Hamza Mushtaq (meta.brand intentionally skipped to keep deliverable unbranded per user instruction).
+- QA loop: code.sanitize on all scripts; pages.clean (no blanks); font.check (0 issues); toc.check + toc_validate check-pdf (pass, clickable); pdf_qa.py --skip-cover PASS x13 (page-size consistency fixed, fill ratio, margins, overflow, tables, TOC).
+- Cosmetic passes: Appendix B column widths + underscore break hints; re-verified visually via fitz page renders (cover, TOC, exec summary, architecture, coverage, appendix pages).
+
+Stage Summary:
+- DELIVERABLE: /home/z/my-project/client-doc/AngluPol_Client_Documentation.pdf (38 pages A4, ~677KB, vector, clickable TOC, Author = Muhammad Hamza Mushtaq, no vendor branding).
+- Cover HTML source delivered at /home/z/my-project/client-doc/cover.html; regenerable assets in client-doc/assets/ (architecture.html/png, chart_requirements.png, chart_coverage.png, screenshot.js); build scripts: gen_charts.py, generate_body.py, merge_final.py.
+- Content: exec summary, pedagogy (sense-based, state machine), architecture (+diagram), FSRS engine (mastery rule, rating map), vocabulary pipeline (13 stages, licensing, QC), student experience, 4 activities, teacher studio (11 views), realtime mirror, events v1, gamification, security, API (66 rows), database (21 models), deployment/ops, QA record (52x perf fix), scope/limitations/roadmap, Appendix A = all 50 requirements w/ status, B = env reference, C = getting started + demo access.
+- All figures follow charts.md rules; document passes full QA gauntlet; worklog three-section convention respected.

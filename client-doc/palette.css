@@ -1,0 +1,32 @@
+:root {
+  /* ── XL tier: backgrounds (S ≤ 0.08) ── */
+  --page-bg: #eff1f0;
+  --section-bg: #f0f2f1;
+  /* ── L tier: surfaces (S ≤ 0.15) ── */
+  --card-bg: #e4e8e6;
+  --table-stripe: #ebeeed;
+  /* ── M tier: structural fills (S ≤ 0.30) ── */
+  --header-fill: #335042;
+  --cover-block: #5a8670;
+  /* ── S tier: edges & icons (S ≤ 0.50) ── */
+  --border: #b8cfc4;
+  --icon: #528c6f;
+  /* ── XS tier: emphasis (S ≤ 0.75) ── */
+  --accent: #2a8759;
+  --accent-secondary: #3ab43a;
+  /* ── Typography ── */
+  --text-primary: #1a1c1b;
+  --text-muted: #6f7873;
+  /* ── Semantic (low-sat) ── */
+  --semantic-success: #46875c;
+  --semantic-warning: #a18347;
+  --semantic-error: #92453e;
+  --semantic-info: #466a8e;
+  /* ── Cover template aliases (--c-* compat for cover.md templates 01-07) ── */
+  --c-bg: #eff1f0;
+  --c-accent: #2a8759;
+  --c-text: #1a1c1b;
+  --c-muted: #6f7873;
+  --c-mid: #335042;
+  --c-surface: #e4e8e6;
+}
