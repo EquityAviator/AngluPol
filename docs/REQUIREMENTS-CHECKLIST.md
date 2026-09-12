@@ -277,3 +277,50 @@ attention feed thresholds change, reset restores 60/5/15; close removes the
 row and refreshes the dashboard; nudge dialog cancel + generate paths both
 exercised; Bartek's demo link regenerated and `data/processed/demo-links.json`
 updated.
+
+### Round 13 — weekend grace + hover activity preview + profile coaching banner
+
+**Status assessment / QA:**
+- All services healthy; tsc 0 in src/, eslint 0. Browser regression sweep
+  (home → teacher dashboard → student dashboards → practice loop) clean.
+- **QA-driven bug found & fixed:** attention-row click navigated to
+  `/t/students/<id>` → outer router 404. A latent bug from round 11 that
+  survived because rounds 12's QA exercised the nudge button but not the
+  row click itself. Fixed to `/teacher/students/<id>` (matches every other
+  card); row click now lands on the profile (verified in browser).
+
+**New features:**
+- **Weekend grace for STREAK_AT_RISK** — the signal never fires on Sat/Sun
+  (UTC); the streak counter itself is untouched. Card description documents
+  it ("Streak nudges pause on weekends").
+- **Hover activity preview** — hovering an attention row opens a popover:
+  "Last seen" line (from new `lastAccessAt` field on each row) + the last 4
+  graded answers (lemma, activity chip, ✓right/✗miss, relative time), lazy
+  per-student fetch via the existing events API with a client cache, loading
+  skeleton, empty + error states, and a jump link to the full profile.
+  **Fix during verification:** initial filter (`correct != null`) triple-
+  counted each answer (SUBMITTED/…CORRECT/…COMPLETED all carry the flag) —
+  now filters to `ANSWER_CORRECT`/`ANSWER_INCORRECT` (exactly one per answer).
+- **Profile coaching banner** — `/api/teacher/attention?studentId=` filter +
+  new `ProfileCoachingSignals` banner at the top of the profile Overview tab:
+  severity-coded left edge, amber alert tile, "Live from the dashboard feed ·
+  last opened their link 3m ago", the same chips as the dashboard (one shared
+  `attention-signal.tsx` module now renders chips for both surfaces).
+
+**Styling details:**
+- Popover: `w-80` frosted surface (light `bg-white/95` / dark `#182420/95` +
+  backdrop-blur), skeleton pulse rows, mini event icons matching the
+  dashboard event feed, emerald jump-link hover underline.
+- Banner: gradient-free severity system (rose/amber edge + amber tile),
+  `elp-rise` entrance, `role=status` for SRs.
+- Signal chips/KIND_META extracted to `src/views/teacher/attention-signal.tsx`
+  (single artwork source for dashboard + profile).
+
+**Verification:** curl — weekend dow observed (Saturday, no streak signal),
+`lastAccessAt` present, `?studentId=` filter returns exactly one row,
+thresholds restored to 60/5/15 after testing; browser — hover preview in
+light + dark (empty state on Bartek pre-practice, populated + deduped after a
+real practice run through the student UI), profile banner renders on a
+flagged student and stays absent on clean ones, row-click 404 regression
+fixed, 375px sweep (dashboard/settings/students/monitor = 375), tsc 0,
+eslint 0.

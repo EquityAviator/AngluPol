@@ -34,6 +34,7 @@ export interface AttentionRow {
   studentId: string;
   name: string;
   level: string | null;
+  lastAccessAt: string | null;
   signals: AttentionSignal[];
 }
 
@@ -60,10 +61,17 @@ export async function GET(req: NextRequest) {
 
     const url = new URL(req.url);
     const days = Math.min(30, Math.max(3, Number(url.searchParams.get("days") ?? 7) || 7));
+    // optional single-student filter (profile "coaching signals" banner)
+    const studentIdParam = url.searchParams.get("studentId") ?? "";
     const now = new Date();
     const start = new Date(now.getTime() - (days - 1) * 24 * 3600_000);
     start.setUTCHours(0, 0, 0, 0);
     const todayKey = now.toISOString().slice(0, 10);
+    // Weekend grace (round 13): coaching nudges about streaks would mostly
+    // punish normal weekend routines, so STREAK_AT_RISK never fires on Sat/Sun
+    // (UTC). The streak counter itself is untouched — this only silences the
+    // dashboard signal.
+    const isWeekend = now.getUTCDay() === 0 || now.getUTCDay() === 6;
 
     const ids = (await db.student.findMany({
       where: { active: true },
@@ -74,10 +82,10 @@ export async function GET(req: NextRequest) {
 
     const [students, events, dueCounts, lastEvents] = await Promise.all([
       db.student.findMany({
-        where: { active: true },
+        where: { active: true, ...(studentIdParam ? { id: studentIdParam } : {}) },
         orderBy: { name: "asc" },
         take: 60,
-        select: { id: true, name: true, level: true, streakDays: true, streakLastDay: true },
+        select: { id: true, name: true, level: true, streakDays: true, streakLastDay: true, lastAccessAt: true },
       }),
       // graded answers per student in the window (accuracy check)
       db.learningEvent.groupBy({
@@ -142,7 +150,7 @@ export async function GET(req: NextRequest) {
         });
       }
 
-      if (s.streakDays > 0 && s.streakLastDay !== todayKey) {
+      if (!isWeekend && s.streakDays > 0 && s.streakLastDay !== todayKey) {
         signals.push({
           kind: "STREAK_AT_RISK",
           severity: "medium",
@@ -166,7 +174,7 @@ export async function GET(req: NextRequest) {
           (x, y) =>
             SEVERITY_ORDER[x.severity] - SEVERITY_ORDER[y.severity] || KIND_ORDER[x.kind] - KIND_ORDER[y.kind],
         );
-        rows.push({ studentId: s.id, name: s.name, level: s.level, signals });
+        rows.push({ studentId: s.id, name: s.name, level: s.level, lastAccessAt: s.lastAccessAt?.toISOString() ?? null, signals });
       }
     }
 

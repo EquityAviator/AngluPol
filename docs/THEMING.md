@@ -96,3 +96,14 @@ existing users until they opt in.
 - Unlocked badge gradients use explicit `dark:from-/via-/to-` utilities on
   the element (small surfaces; the generic gradient-stop remaps stay
   untouched).
+
+## Remap inventory (round 13 additions)
+
+- Hover activity preview (HoverCard): light uses `bg-white/95`, dark an
+  explicit `dark:bg-[#182420]/95` + `backdrop-blur` (frosted glass); skeleton
+  rows use remapped `bg-slate-100`/`dark:bg-white/10`.
+- Profile coaching banner reuses the shared severity system
+  (`attention-signal.tsx`): rose/amber border-l edges + amber tile all carry
+  explicit dark: variants there — no new generic remaps needed.
+- Event mini-icons: same emerald/rose/muted semantics as the dashboard event
+  feed (shared `eventGlyph` helper).

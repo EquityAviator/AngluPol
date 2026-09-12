@@ -1,31 +1,24 @@
 "use client";
 // ============================================================================
-// NeedsAttention (round 11; nudge action since round 12) — teacher dashboard
-// card that answers "who needs me today?". Turns server-computed coaching
-// signals (struggling accuracy, gone-quiet students, streaks at risk, due
-// backlogs) into one actionable list. Rows navigate to the student profile;
-// chips explain themselves via tooltips + aria-labels. Each row also carries
-// a "Nudge" quick action: it mints a fresh private link (confirm first — the
-// old link stops working) and copies it to the clipboard, ready to paste into
-// a message to the student. Complements the leaderboard (who's on top) rather
-// than repeating it.
+// NeedsAttention (round 11; nudge since round 12; hover preview + weekend
+// grace since round 13) — teacher dashboard card that answers "who needs me
+// today?". Turns server-computed coaching signals (struggling accuracy,
+// gone-quiet students, streaks at risk, due backlogs) into one actionable
+// list. Rows navigate to the student profile; hovering a row opens an
+// activity preview popover (last seen + latest graded answers, fetched
+// lazily); a send button mints a fresh private link (confirm first — the old
+// link stops working) and copies it to the clipboard. Complements the
+// leaderboard (who's on top) rather than repeating it.
 // ============================================================================
 
-import { useState } from "react";
-import {
-  CalendarClock,
-  Layers,
-  Send,
-  ShieldAlert,
-  Sparkles,
-  TriangleAlert,
-  TrendingDown,
-  type LucideIcon,
-} from "lucide-react";
-import { studentsApi } from "@/lib/api-client";
-import type { AttentionKind, AttentionResponse, AttentionSeverity, AttentionSignal } from "@/lib/client-types";
+import { useEffect, useState } from "react";
+import { Eye, Send, Sparkles, TriangleAlert } from "lucide-react";
+import { eventsApi, studentsApi } from "@/lib/api-client";
+import { ACTIVITY_LABELS } from "@/lib/client-types";
+import type { AttentionResponse, AttentionSignal } from "@/lib/client-types";
 import { navigate } from "@/lib/hash-router";
 import { cn } from "@/lib/utils";
+import { formatRelative } from "@/components/shared/ui-bits";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   AlertDialog,
@@ -37,54 +30,101 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { useToast } from "@/hooks/use-toast";
+import { SEVERITY_EDGE, SignalChip, eventGlyph } from "./attention-signal";
 
-const KIND_META: Record<AttentionKind, { icon: LucideIcon; high: string; medium: string }> = {
-  STRUGGLING: {
-    icon: TrendingDown,
-    high: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-500/30",
-    medium: "",
-  },
-  GONE_QUIET: {
-    icon: ShieldAlert,
-    high: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-500/30",
-    medium: "",
-  },
-  STREAK_AT_RISK: {
-    icon: CalendarClock,
-    high: "",
-    medium: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-500/30",
-  },
-  DUE_BACKLOG: {
-    icon: Layers,
-    high: "",
-    medium: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-500/30",
-  },
-};
+// ---------------------------------------------------------------------------
+// Hover activity preview (round 13) — lazy per-student fetch of the last few
+// graded answers, so the feed answers "what have they been up to?" without
+// leaving the dashboard.
+// ---------------------------------------------------------------------------
 
-function SignalChip({ signal }: { signal: AttentionSignal }) {
-  const meta = KIND_META[signal.kind];
-  const Icon = meta.icon;
-  const tint = signal.severity === "high" ? meta.high : meta.medium;
+type PreviewEvent = { id: string; lemma: string | null; activityType: string; correct: boolean | null; createdAt: string };
+
+const previewCache = new Map<string, PreviewEvent[]>();
+
+function ActivityPreview({ studentId, lastAccessAt, name }: { studentId: string; lastAccessAt: string | null; name: string }) {
+  const [events, setEvents] = useState<PreviewEvent[] | null>(previewCache.get(studentId) ?? null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    eventsApi
+      .list({ studentId, limit: 30 })
+      .then((res) => {
+        if (!alive) return;
+        // one event per graded answer — ANSWER_CORRECT/ANSWER_INCORRECT are
+        // emitted exactly once per answer (SUBMITTED/QUESTION_COMPLETED carry
+        // the same flag and would duplicate rows in the preview)
+        const graded = res.events
+          .filter((e) => e.type === "ANSWER_CORRECT" || e.type === "ANSWER_INCORRECT")
+          .slice(0, 4) as PreviewEvent[];
+        previewCache.set(studentId, graded);
+        setEvents(graded);
+      })
+      .catch(() => {
+        if (alive) setError(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [studentId]);
+
   return (
-    <span
-      title={signal.detail}
-      aria-label={signal.detail}
-      className={cn(
-        "elp-pop inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
-        tint || "bg-slate-100 text-slate-600 border-slate-200 dark:bg-white/10 dark:text-slate-300 dark:border-white/10",
+    <div className="w-80 space-y-3">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        Recent answers
+      </p>
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Last seen: {lastAccessAt ? formatRelative(lastAccessAt) : "never opened their link"}
+      </p>
+      {error && <p className="text-xs text-rose-600">Could not load recent activity.</p>}
+      {!error && events === null && (
+        <div className="space-y-1.5" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-5 animate-pulse rounded bg-slate-100 dark:bg-white/10" />
+          ))}
+        </div>
       )}
-    >
-      <Icon className="size-3.5 shrink-0" aria-hidden />
-      {signal.label}
-    </span>
+      {events && events.length === 0 && (
+        <p className="text-xs italic text-muted-foreground">No graded answers yet — nothing to review together.</p>
+      )}
+      {events && events.length > 0 && (
+        <ul className="space-y-1.5">
+          {events.map((e) => {
+            const { Icon, className } = eventGlyph("ANSWER", e.correct);
+            return (
+              <li key={e.id} className="elp-pop flex items-center gap-2 text-xs">
+                <Icon className={cn("size-3.5 shrink-0", className)} aria-hidden />
+                <span className="min-w-0 flex-1 truncate font-medium">{e.lemma ?? "—"}</span>
+                <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                  {ACTIVITY_LABELS[e.activityType as keyof typeof ACTIVITY_LABELS] ?? e.activityType}
+                </span>
+                <span
+                  className={cn(
+                    "w-12 shrink-0 text-right font-semibold tabular-nums",
+                    e.correct ? "text-emerald-600" : "text-rose-500",
+                  )}
+                >
+                  {e.correct ? "✓ right" : "✗ miss"}
+                </span>
+                <span className="w-14 shrink-0 text-right text-muted-foreground">{formatRelative(e.createdAt)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <button
+        type="button"
+        onClick={() => navigate(`/teacher/students/${studentId}`)}
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-400"
+      >
+        <Eye className="size-3.5" aria-hidden /> Open {name}&apos;s full profile
+      </button>
+    </div>
   );
 }
-
-const SEVERITY_EDGE: Record<AttentionSeverity, string> = {
-  high: "border-l-rose-400 dark:border-l-rose-500/60",
-  medium: "border-l-amber-300 dark:border-l-amber-500/50",
-};
 
 export function NeedsAttention({ data }: { data: AttentionResponse | null }) {
   const { toast } = useToast();
@@ -116,7 +156,11 @@ export function NeedsAttention({ data }: { data: AttentionResponse | null }) {
       }
       setNudgeTarget(null);
     } catch (err) {
-      toast({ title: "Could not generate a new link", description: err instanceof Error ? err.message : "Try again from the student profile.", variant: "destructive" });
+      toast({
+        title: "Could not generate a new link",
+        description: err instanceof Error ? err.message : "Try again from the student profile.",
+        variant: "destructive",
+      });
     } finally {
       setNudgeBusy(false);
     }
@@ -143,13 +187,17 @@ export function NeedsAttention({ data }: { data: AttentionResponse | null }) {
           )}
         </CardTitle>
         <CardDescription>
-          Coaching signals from the last {data?.days ?? 7} days — accuracy dips, quiet students, streaks at risk and review backlogs.
+          Coaching signals from the last {data?.days ?? 7} days — accuracy dips, quiet students, streaks at risk and
+          review backlogs. Streak nudges pause on weekends; hover a row for their recent answers.
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-0">
         {rows.length === 0 ? (
           <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-white px-4 py-3.5 dark:border-emerald-500/25 dark:from-emerald-950/40 dark:via-white/5 dark:to-white/5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300" aria-hidden>
+            <span
+              className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300"
+              aria-hidden
+            >
               <Sparkles className="size-4.5" />
             </span>
             <div>
@@ -171,28 +219,39 @@ export function NeedsAttention({ data }: { data: AttentionResponse | null }) {
                       SEVERITY_EDGE[worst],
                     )}
                   >
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/t/students/${row.studentId}`)}
-                      className={cn(
-                        "flex min-w-0 flex-1 basis-56 flex-wrap items-center gap-x-3 gap-y-2 rounded-r-xl px-3.5 py-2.5 text-left transition-all duration-200 hover:-translate-y-px hover:rounded-xl hover:bg-accent",
-                      )}
-                      aria-label={`Open ${row.name}'s profile — ${row.signals.map((s) => s.label).join(", ")}`}
-                    >
-                      <span className="min-w-0 flex-1 basis-32 truncate text-sm font-semibold text-slate-800 group-hover:underline dark:text-slate-100">
-                        {row.name}
-                        {row.level && (
-                          <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:bg-white/10 dark:text-slate-400">
-                            {row.level}
+                    <HoverCard openDelay={250} closeDelay={120}>
+                      <HoverCardTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/teacher/students/${row.studentId}`)}
+                          className={cn(
+                            "flex min-w-0 flex-1 basis-56 flex-wrap items-center gap-x-3 gap-y-2 rounded-r-xl px-3.5 py-2.5 text-left transition-all duration-200 hover:-translate-y-px hover:rounded-xl hover:bg-accent",
+                          )}
+                          aria-label={`Open ${row.name}'s profile — ${row.signals.map((s) => s.label).join(", ")}`}
+                        >
+                          <span className="min-w-0 flex-1 basis-32 truncate text-sm font-semibold text-slate-800 group-hover:underline dark:text-slate-100">
+                            {row.name}
+                            {row.level && (
+                              <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:bg-white/10 dark:text-slate-400">
+                                {row.level}
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </span>
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        {row.signals.map((s) => (
-                          <SignalChip key={s.kind} signal={s} />
-                        ))}
-                      </span>
-                    </button>
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            {row.signals.map((s) => (
+                              <SignalChip key={s.kind} signal={s} />
+                            ))}
+                          </span>
+                        </button>
+                      </HoverCardTrigger>
+                      <HoverCardContent
+                        side="top"
+                        align="start"
+                        className="w-80 border-slate-200 bg-white/95 shadow-xl backdrop-blur dark:border-white/10 dark:bg-[#182420]/95"
+                      >
+                        <ActivityPreview studentId={row.studentId} lastAccessAt={row.lastAccessAt} name={row.name} />
+                      </HoverCardContent>
+                    </HoverCard>
                     <button
                       type="button"
                       onClick={() => setNudgeTarget({ id: row.studentId, name: row.name })}
@@ -239,3 +298,6 @@ export function NeedsAttention({ data }: { data: AttentionResponse | null }) {
     </Card>
   );
 }
+
+// keep the signal type import referenced for consumers of this module's props
+export type { AttentionSignal };

@@ -84,6 +84,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { StatusChip, apiErrorMessage, formatPct, useAsyncData, useDebounced } from "./teacher-shell";
 import { ForecastChart } from "@/components/shared/ui-bits";
+import { ProfileCoachingSignals } from "./profile-coaching-signals";
 
 const CEFR_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 const STATUSES = ["ASSIGNED", "ENCOUNTERED", "LEARNING", "REVIEWING", "MASTERED", "RETIRED"] as const;
@@ -856,6 +857,9 @@ function OverviewTab({ profile }: { profile: StudentProfileResponse }) {
 
   return (
     <div className="space-y-6">
+      {/* live coaching signals — same server truth as the dashboard feed */}
+      <ProfileCoachingSignals studentId={profile.student.id} />
+
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Assigned" value={profile.counts.assigned} />
         <StatCard label="Encountered" value={profile.counts.encountered} />

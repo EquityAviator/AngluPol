@@ -139,8 +139,10 @@ export const dashboardApi = {
     request<import("./client-types").ClassHeatmapResponse>(`/api/teacher/heatmap?days=${days}`),
   leaderboard: (days = 7) =>
     request<import("./client-types").LeaderboardResponse>(`/api/teacher/leaderboard?days=${days}`),
-  attention: () =>
-    request<import("./client-types").AttentionResponse>("/api/teacher/attention"),
+  attention: (studentId?: string) =>
+    request<import("./client-types").AttentionResponse>(
+      studentId ? `/api/teacher/attention?studentId=${encodeURIComponent(studentId)}` : "/api/teacher/attention",
+    ),
   closeSession: (id: string) =>
     request<{ ok: boolean; session: { id: string; status: string } }>(`/api/teacher/sessions/${id}/close`, { body: {} }),
   attentionSettings: () =>
