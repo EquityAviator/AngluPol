@@ -330,6 +330,7 @@ export default function ActivityPlayer({ sessionId, onExit }: { sessionId: strin
             total: totalRef.current || correct + incorrect,
             stateChanges: stateChangesRef.current,
             config: session.config,
+            award: res.award ?? null,
           });
         })
         .catch(() => {
@@ -343,6 +344,7 @@ export default function ActivityPlayer({ sessionId, onExit }: { sessionId: strin
             total: totalRef.current || correct + incorrect,
             stateChanges: stateChangesRef.current,
             config: session.config,
+            award: null,
           });
         });
     },
@@ -398,6 +400,7 @@ export default function ActivityPlayer({ sessionId, onExit }: { sessionId: strin
             total: total || session.correctCount + session.incorrectCount,
             stateChanges: 0,
             config: session.config,
+            award: null,
           }}
         />
       </>

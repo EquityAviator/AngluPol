@@ -341,10 +341,31 @@ const quizModule: ActivityModule = {
     picked.forEach((s, i) => {
       const direction = resolveDirection(config, rng);
       const correctText = direction === "EN_PL" ? primaryTranslation(s) : s.word.display;
-      // distractors: same direction texts from other senses, preferring same CEFR & pos
-      const candidates = poolByDir[direction].filter(
-        (c) => c.id !== s.id && c.word.lemma !== s.word.lemma,
-      );
+      // distractors: same direction texts from other senses, preferring same CEFR & pos.
+      // Guard against ambiguous options: a distractor that normalizes to the same
+      // text (or the same leading variant) as the answer or another option would
+      // make the question unanswerable — e.g. "z, ze" vs "z, ze (dopełniacz)".
+      const normText = (t: string) =>
+        t
+          .toLowerCase()
+          .replace(/\(.*?\)/g, "")
+          .replace(/[.,;:!?"'’]/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
+      const conflicts = (a: string, b: string) => {
+        const na = normText(a);
+        const nb = normText(b);
+        if (!na || !nb) return true;
+        if (na === nb) return true;
+        const fa = na.split(",")[0].trim();
+        const fb = nb.split(",")[0].trim();
+        return fa.length > 0 && fa === fb;
+      };
+      const candidates = poolByDir[direction].filter((c) => {
+        if (c.id === s.id || c.word.lemma === s.word.lemma) return false;
+        const text = direction === "EN_PL" ? primaryTranslation(c) : c.word.display;
+        return !conflicts(text, correctText);
+      });
       const scored = candidates
         .map((c) => {
           let score = 1;
@@ -352,18 +373,14 @@ const quizModule: ActivityModule = {
           if (c.pos === s.pos) score += 1;
           return { c, score: score + rng() };
         })
-        .sort((x, y) => y.score - x.score)
-        .slice(0, wantOptions - 1);
-      const optionTexts = [
-        { optionId: `o_${i}_0`, text: correctText },
-        ...scored.map((d, j) => ({
-          optionId: `o_${i}_${j + 1}`,
-          text:
-            direction === "EN_PL"
-              ? primaryTranslation(d.c)
-              : d.c.word.display,
-        })),
-      ];
+        .sort((x, y) => y.score - x.score);
+      const optionTexts = [{ optionId: `o_${i}_0`, text: correctText }];
+      for (const d of scored) {
+        if (optionTexts.length >= wantOptions) break;
+        const text = direction === "EN_PL" ? primaryTranslation(d.c) : d.c.word.display;
+        if (optionTexts.some((o) => conflicts(o.text, text))) continue;
+        optionTexts.push({ optionId: `o_${i}_${optionTexts.length}`, text });
+      }
       const options = shuffle(optionTexts, rng);
       questions.push({
         itemId: `q_${i}`,

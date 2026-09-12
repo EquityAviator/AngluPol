@@ -1,14 +1,14 @@
 {
   "pipelineVersion": "1.0.0",
-  "finishedAt": "2026-09-12T17:42:59Z",
+  "finishedAt": "2026-09-12T18:32:35Z",
   "steps": [
     {
       "step": "1-acquire",
-      "seconds": 75.0
+      "seconds": 68.92
     },
     {
       "step": "2-filter-english",
-      "seconds": 0.02
+      "seconds": 0.01
     },
     {
       "step": "3-clean",
@@ -16,7 +16,7 @@
     },
     {
       "step": "4-5-senses-translations",
-      "seconds": 0.14
+      "seconds": 0.12
     },
     {
       "step": "6-cefr",
@@ -24,38 +24,38 @@
     },
     {
       "step": "7-relations",
-      "seconds": 3.75
+      "seconds": 3.67
     },
     {
       "step": "8-frequency",
-      "seconds": 0.05
+      "seconds": 0.02
     },
     {
       "step": "9-categories",
-      "seconds": 31.68
+      "seconds": 31.31
     },
     {
       "step": "10-examples",
-      "seconds": 0.4
+      "seconds": 0.39
     },
     {
       "step": "11-quality-control",
-      "seconds": 0.38
+      "seconds": 0.36
     },
     {
       "step": "13a-export-json",
-      "seconds": 0.73
+      "seconds": 0.71
     },
     {
       "step": "13b-export-csv",
-      "seconds": 0.13
+      "seconds": 0.12
     },
     {
       "step": "12-export-sqlite",
-      "seconds": 0.46
+      "seconds": 0.39
     }
   ],
-  "totalSeconds": 112.8,
+  "totalSeconds": 106.1,
   "taxonomy": {
     "nodes": 1160,
     "leaves": 1005

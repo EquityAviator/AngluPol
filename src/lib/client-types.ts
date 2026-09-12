@@ -49,6 +49,7 @@ export interface StudentRow {
   id: string; name: string; notes: string | null; level: string | null;
   active: boolean; tokenHint: string; tokenCreatedAt: string; tokenRevokedAt: string | null;
   deactivatedAt: string | null; lastAccessAt: string | null; createdAt: string;
+  xp: number; streakDays: number; streakLastDay: string | null;
   counts: { assigned: number; encountered: number; learning: number; reviewing: number; mastered: number };
   dueCount: number;
   activeSession: { type: ActivityTypeValue; startedAt: string } | null;
@@ -101,8 +102,29 @@ export interface AssignmentRow {
 }
 
 // ---- Student-facing ----
+export interface GamificationView {
+  xp: number;
+  level: number;
+  levelTitle: string;
+  xpIntoLevel: number;
+  xpForNextLevel: number;
+  streakDays: number;
+  studiedToday: boolean;
+}
+
+export interface SessionAward {
+  xpEarned: number;
+  xpTotal: number;
+  level: number;
+  levelTitle: string;
+  levelUp: boolean;
+  streakDays: number;
+  streakIncreased: boolean;
+}
+
 export interface StudentDashboard {
   student: { id: string; name: string };
+  gamification: GamificationView;
   assignments: { id: string; title: string; type: ActivityTypeValue; status: string; dueAt: string | null; activityId: string }[];
   dueCount: number; nextDueAt: string | null;
   progress: { assigned: number; encountered: number; learning: number; reviewing: number; mastered: number; totalActive: number; masteredPct: number };
@@ -168,6 +190,7 @@ export interface StudentProfileResponse {
   student: {
     id: string; name: string; notes: string | null; level: string | null;
     active: boolean; lastAccessAt: string | null; createdAt: string; tokenHint: string;
+    xp: number; streakDays: number; streakLastDay: string | null;
   };
   counts: { assigned: number; encountered: number; learning: number; reviewing: number; mastered: number };
   totalReviews: number;

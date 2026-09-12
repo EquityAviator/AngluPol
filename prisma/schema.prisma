@@ -175,6 +175,10 @@ model Student {
   tokenRevokedAt DateTime?
   deactivatedAt  DateTime?
   lastAccessAt   DateTime?
+  // gamification (motivation layer; computed only from COMPLETED sessions)
+  xp             Int       @default(0) // experience points (see docs/GAMIFICATION)
+  streakDays     Int       @default(0) // consecutive study-day streak
+  streakLastDay  String?   // "YYYY-MM-DD" (UTC) of the last streak-qualifying day
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

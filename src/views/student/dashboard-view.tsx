@@ -22,15 +22,19 @@ import { EmptyState, formatRelative, ProgressBar, StatusBadge } from "@/componen
 import { ACTIVITY_LABELS, type ActivityTypeValue, type StudentDashboard } from "@/lib/client-types";
 import {
   AlarmClock,
+  ArrowRight,
   BookOpenCheck,
   CheckCheck,
   ClipboardList,
+  Flame,
   Layers,
   Lightbulb,
   PenLine,
+  Play,
   Puzzle,
   Sparkles,
   Trophy,
+  Zap,
 } from "lucide-react";
 
 // ---------------------------------------------------------------------------
@@ -54,6 +58,7 @@ interface DashboardViewProps {
   onStartReview: () => void;
   onStartPractice: (cfg: PracticeConfig) => void;
   onOpenWords: () => void;
+  onResumeSession: (sessionId: string) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -258,6 +263,7 @@ export default function DashboardView({
   onStartReview,
   onStartPractice,
   onOpenWords,
+  onResumeSession,
 }: DashboardViewProps) {
   const [dialogType, setDialogType] = useState<ActivityTypeValue | null>(null);
   const firstName = data.student.name.split(" ")[0] || data.student.name;
@@ -278,6 +284,71 @@ export default function DashboardView({
         <p className="mt-1 text-sm text-muted-foreground sm:text-base">
           Ready to grow your English? Little and often beats marathons.
         </p>
+      </section>
+
+      {/* gamification strip — level, XP progress, study streak */}
+      <section aria-label="Your level and streak">
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:gap-5 sm:p-5">
+          {/* level medallion */}
+          <div className="flex items-center gap-3">
+            <div
+              className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 text-white shadow-inner"
+              aria-hidden="true"
+            >
+              <Zap className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-[26px] text-amber-100" fill="currentColor" />
+              <span className="mt-2 text-xl font-extrabold tabular-nums drop-shadow-sm">{data.gamification.level}</span>
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-slate-900">{data.gamification.levelTitle}</p>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {data.gamification.xp} XP total
+              </p>
+            </div>
+          </div>
+
+          {/* XP progress to next level */}
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+              <span>Level {data.gamification.level}</span>
+              <span className="tabular-nums">
+                {data.gamification.xpIntoLevel}/{data.gamification.xpForNextLevel} XP to level {data.gamification.level + 1}
+              </span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={data.gamification.xpIntoLevel} aria-valuemin={0} aria-valuemax={data.gamification.xpForNextLevel} aria-label="Progress to next level">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-[width] duration-700 ease-out"
+                style={{ width: `${Math.min(100, Math.round((data.gamification.xpIntoLevel / data.gamification.xpForNextLevel) * 100))}%` }}
+              />
+            </div>
+          </div>
+
+          {/* streak flame */}
+          <div
+            className={cn(
+              "flex shrink-0 items-center gap-2.5 rounded-xl border px-3.5 py-2.5",
+              data.gamification.studiedToday
+                ? "border-orange-200 bg-orange-50"
+                : "border-slate-200 bg-slate-50",
+            )}
+            title={data.gamification.studiedToday ? "You already studied today — streak safe!" : "Complete a session today to keep the streak"}
+          >
+            <Flame
+              className={cn(
+                "h-6 w-6",
+                data.gamification.studiedToday ? "text-orange-500" : "text-slate-400",
+              )}
+              aria-hidden="true"
+            />
+            <div>
+              <p className={cn("text-lg font-extrabold leading-none tabular-nums", data.gamification.studiedToday ? "text-orange-600" : "text-slate-600")}>
+                {data.gamification.streakDays}
+              </p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                day streak{data.gamification.studiedToday ? " ✓" : ""}
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* due for review — prominent */}
@@ -478,31 +549,43 @@ export default function DashboardView({
               <div>
                 <p className="mb-2 text-sm font-medium">Recent sessions</p>
                 <ul className="space-y-1.5">
-                  {data.recentSessions.slice(0, 5).map((s) => (
-                    <li
-                      key={s.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2 text-sm"
-                    >
-                      <span className="font-medium text-slate-700">{ACTIVITY_LABELS[s.type]}</span>
-                      <span className="text-xs text-muted-foreground">{formatRelative(s.startedAt)}</span>
-                      {s.score !== null ? (
-                        <span
-                          className={cn(
-                            "rounded-full px-2 py-0.5 text-xs font-bold tabular-nums",
-                            s.score >= 80
-                              ? "bg-emerald-100 text-emerald-800"
-                              : s.score >= 50
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-rose-100 text-rose-700",
-                          )}
-                        >
-                          {Math.round(s.score)}%
-                        </span>
-                      ) : (
-                        <StatusBadge status={s.status} />
-                      )}
-                    </li>
-                  ))}
+                  {data.recentSessions.slice(0, 5).map((s) => {
+                    const resumable = s.status === "ACTIVE" || s.status === "PAUSED";
+                    return (
+                      <li
+                        key={s.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2 text-sm"
+                      >
+                        <span className="font-medium text-slate-700">{ACTIVITY_LABELS[s.type]}</span>
+                        <span className="text-xs text-muted-foreground">{formatRelative(s.startedAt)}</span>
+                        {s.score !== null ? (
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 text-xs font-bold tabular-nums",
+                              s.score >= 80
+                                ? "bg-emerald-100 text-emerald-800"
+                                : s.score >= 50
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-rose-100 text-rose-700",
+                            )}
+                          >
+                            {Math.round(s.score)}%
+                          </span>
+                        ) : resumable ? (
+                          <button
+                            type="button"
+                            onClick={() => onResumeSession(s.id)}
+                            className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
+                            aria-label={`Resume ${ACTIVITY_LABELS[s.type]} session`}
+                          >
+                            <Play className="h-3 w-3" aria-hidden="true" /> Resume
+                          </button>
+                        ) : (
+                          <StatusBadge status={s.status} />
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}

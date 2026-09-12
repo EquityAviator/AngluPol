@@ -191,6 +191,59 @@ async function main() {
   }
   if (eRefreshed) console.log(`✨ refreshed examples: ${eRefreshed} senses upgraded to curated examples`);
 
+  // ---- refresh pass: curated function-word translations replace mined ones --
+  // (function-word senses may hold mined phrase fragments as their primary
+  // translation, e.g. "of" → "filiżanka herbaty"; the pipeline now marks the
+  // curated translation source=curated-func@1. For any sense whose pipeline
+  // data contains such a curated translation, rebuild ALL of its DB
+  // translations from the pipeline — translation rows are not referenced by
+  // learning state, so this is safe and keeps IDs stable.)
+  let tRefreshed = 0;
+  for (let i = 0; i < data.senses.length; i += 400) {
+    const chunk = data.senses.slice(i, i + 400);
+    const curatedSenses = chunk.filter((s) => s.translations.some((t) => t.source === "curated-func@1"));
+    if (!curatedSenses.length) continue;
+    const ids = curatedSenses
+      .map((s) => senseIdByKey.get(s.senseKey)!)
+      .filter(Boolean);
+    // compare what the DB currently holds; skip senses already correct
+    const dbTrans = await db.senseTranslation.findMany({
+      where: { senseId: { in: ids } },
+      select: { senseId: true, polish: true, primary: true, register: true, source: true },
+    });
+    const bySense = new Map<string, typeof dbTrans>();
+    for (const t of dbTrans) {
+      const list = bySense.get(t.senseId) ?? [];
+      list.push(t);
+      bySense.set(t.senseId, list);
+    }
+    for (const s of curatedSenses) {
+      const sid = senseIdByKey.get(s.senseKey)!;
+      if (!sid) continue;
+      const current = bySense.get(sid) ?? [];
+      const same =
+        current.length === s.translations.length &&
+        s.translations.every((t) =>
+          current.some(
+            (d) => d.polish === t.polish && d.primary === t.primary && (d.source ?? null) === (t.source ?? null),
+          ),
+        );
+      if (same) continue;
+      await db.senseTranslation.deleteMany({ where: { senseId: sid } });
+      await db.senseTranslation.createMany({
+        data: s.translations.map((t) => ({
+          senseId: sid,
+          polish: t.polish,
+          primary: t.primary,
+          register: t.register ?? null,
+          source: t.source ?? null,
+        })),
+      });
+      tRefreshed++;
+    }
+  }
+  if (tRefreshed) console.log(`🇵🇱 refreshed translations: ${tRefreshed} function-word senses repaired`);
+
   // ---- semantic relations ---------------------------------------------------
   let rCreated = 0;
   const relationPairs: { fromSenseId: string; toSenseId: string; type: string }[] = [];

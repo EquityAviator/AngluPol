@@ -13,8 +13,8 @@ import { getStudentToken, studentApi } from "@/lib/api-client";
 import { navigate } from "@/lib/hash-router";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { ACTIVITY_LABELS, type ActivityTypeValue } from "@/lib/client-types";
-import { Brain, Check, Home, PartyPopper, RotateCcw, Sparkles, TrendingUp, X } from "lucide-react";
+import { ACTIVITY_LABELS, type ActivityTypeValue, type SessionAward } from "@/lib/client-types";
+import { Brain, Check, Flame, Home, PartyPopper, RotateCcw, Sparkles, TrendingUp, X, Zap } from "lucide-react";
 
 export interface SessionCompleteInfo {
   type: ActivityTypeValue;
@@ -26,6 +26,8 @@ export interface SessionCompleteInfo {
   total: number;
   stateChanges: number;
   config: Record<string, unknown>;
+  /** XP/streak award granted for this completion (null when none/already completed) */
+  award: SessionAward | null;
 }
 
 const CONFETTI_COLORS = ["#059669", "#10b981", "#f59e0b", "#fbbf24", "#f43f5e", "#8b5cf6"];
@@ -188,6 +190,36 @@ export default function SessionComplete({ info }: { info: SessionCompleteInfo })
             </p>
           </div>
         </div>
+
+        {/* XP + streak award */}
+        {info.award && (
+          <div className="mt-3 space-y-2">
+            <div className="flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 px-4 py-3 text-sm text-amber-900">
+              <Zap className="h-4 w-4 shrink-0 text-amber-500" fill="currentColor" aria-hidden="true" />
+              <span>
+                <span className="font-bold">+{info.award.xpEarned} XP</span> · {info.award.xpTotal} XP total · Level {info.award.level} ({info.award.levelTitle})
+              </span>
+            </div>
+            {info.award.levelUp && (
+              <div className="elp-pop flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-100 px-4 py-2.5 text-sm font-bold text-amber-900">
+                <PartyPopper className="h-4 w-4 shrink-0" aria-hidden="true" /> Level up! You reached Level {info.award.level} — {info.award.levelTitle}!
+              </div>
+            )}
+            <div
+              className={cn(
+                "flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm",
+                info.award.streakIncreased ? "border-orange-200 bg-orange-50 text-orange-900" : "border-slate-200 bg-slate-50 text-slate-600",
+              )}
+            >
+              <Flame className={cn("h-4 w-4 shrink-0", info.award.streakIncreased ? "text-orange-500" : "text-slate-400")} aria-hidden="true" />
+              <span>
+                {info.award.streakIncreased
+                  ? `Streak extended — ${info.award.streakDays} ${info.award.streakDays === 1 ? "day" : "days"} in a row!`
+                  : `Current streak: ${info.award.streakDays} ${info.award.streakDays === 1 ? "day" : "days"} — come back tomorrow to grow it.`}
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* state changes */}
         <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-violet-100 bg-violet-50 px-4 py-3 text-sm text-violet-900">

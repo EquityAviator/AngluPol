@@ -3,13 +3,14 @@
 
 import { NextRequest } from "next/server";
 import { db, jsonOk, handleApiError, requireStudent } from "@/lib/api-utils";
+import { gamificationView } from "@/lib/core/gamification";
 
 export async function GET(req: NextRequest) {
   try {
     const ctx = await requireStudent(req);
     const now = new Date();
 
-    const [assignments, dueList, counts, recentSessions] = await Promise.all([
+    const [assignments, dueList, counts, recentSessions, student] = await Promise.all([
       db.assignment.findMany({
         where: { studentId: ctx.studentId, status: { in: ["ASSIGNED", "IN_PROGRESS"] } },
         orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
@@ -30,6 +31,10 @@ export async function GET(req: NextRequest) {
         orderBy: { startedAt: "desc" },
         take: 5,
       }),
+      db.student.findUnique({
+        where: { id: ctx.studentId },
+        select: { xp: true, streakDays: true, streakLastDay: true },
+      }),
     ]);
 
     const c: Record<string, number> = {};
@@ -39,6 +44,7 @@ export async function GET(req: NextRequest) {
 
     return jsonOk({
       student: { id: ctx.studentId, name: ctx.name },
+      gamification: gamificationView(student?.xp ?? 0, student?.streakDays ?? 0, student?.streakLastDay ?? null, now),
       assignments: assignments.map((a) => ({
         id: a.id,
         title: a.activity.title,

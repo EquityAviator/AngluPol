@@ -134,6 +134,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         id: student.id, name: student.name, notes: student.notes, level: student.level,
         active: student.active, lastAccessAt: student.lastAccessAt, createdAt: student.createdAt,
         tokenHint: student.tokenHint,
+        xp: student.xp, streakDays: student.streakDays, streakLastDay: student.streakLastDay,
       },
       counts: {
         assigned: counts["ASSIGNED"] ?? 0,

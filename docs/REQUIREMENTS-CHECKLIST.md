@@ -62,3 +62,46 @@ Status legend: ✅ implemented & verified · 🟡 implemented with documented li
 3. **Production DB** — dev runs SQLite; Postgres requires the documented one-time provider switch (`docs/MIGRATIONS.md`).
 4. **CEFR coverage** — 85% of senses carry a level (heuristic LOW-confidence for non-curated words); the rest are honestly `UNKNOWN` per the "no invented precision" rule.
 5. **Template-generated examples** — long-tail senses use grammatical but simple generated sentences; curated set covers the highest-frequency words.
+
+---
+
+## Post-delivery enhancements & fixes (maintenance log)
+
+### Round 2 — QA + gamification + styling (this round)
+
+**Bugs found by browser QA and fixed:**
+1. **Answer pipeline stall + silent event loss (critical)** — `appendEvents`
+   wrote inside `db.$transaction` via the global `db` client → SQLite write-lock
+   contention made every answer take ~15s AND the swallowed errors dropped all
+   `ANSWER_*` events (event log/analytics hole). Fix: transaction-scoped client
+   (`tx`) passed through; non-P2002 errors now surface. Verified: answer
+   latency 15.1s → 0.29s; events persist for all four activities.
+2. **Dashboard accuracy double-percentage** (3330%) — client re-multiplied the
+   already-percent API value; fixed.
+3. **Flashcards header counters froze** — `reportProgress` was only called at
+   completion; now per answer (quiz/fillblank had the same variant — fixed).
+4. **Function-word data quality** — pipeline curated translations now always
+   win primacy (`of → z, ze (dopełniacz)`, `to → do (kierunek), dla (cel)`,
+   `see → widzieć, zobaczyć`); loader repairs existing rows idempotently
+   (36 senses repaired); quiz distractor guard prevents ambiguous option sets
+   ("z, ze" vs "z, ze (dopełniacz)").
+
+**New features (spec-extending, core-owned):**
+- **XP / levels / study streaks** (`src/lib/core/gamification.ts`,
+  `docs/GAMIFICATION.md`): server-side awards on session completion; student
+  dashboard strip; completion-screen award + level-up; teacher students table
+  "Motivation" column + profile chips; per-student CSV report includes XP.
+- **Per-student CSV progress report** — `GET /api/teacher/students/:id/report`.
+- **Quiz keyboard shortcuts** (1–4 answer, H hint) with visible kbd badges;
+  **Fill-in-the-Blank Enter-to-advance** after feedback.
+- **Resume ACTIVE/PAUSED sessions** from the student dashboard history.
+- **Public landing stats** — `GET /api/teacher/public-stats` (aggregate counts
+  only, rate-limited 30/min).
+
+**Styling details:**
+- Home: animated gradient-mesh hero, floating flashcard visual, count-up stat
+  band, staggered section reveals, per-feature tinted icon chips.
+- Shared `StatCard` (hover lift + top accent + icon chip) and `EmptyState`
+  (icon slot, soft background) upgraded platform-wide.
+- Teacher login card polish; activity players show keyboard hints.
+- All animations respect `prefers-reduced-motion`.

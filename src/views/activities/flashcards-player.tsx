@@ -134,6 +134,7 @@ export default function FlashcardsPlayer({ frame, items }: { frame: PlayerFrame;
             incorrect: nextCounts.incorrect,
           });
         } else {
+          frame.reportProgress({ index: nextIndex, correct: nextCounts.correct, incorrect: nextCounts.incorrect });
           setIndex(nextIndex);
         }
       } catch (err) {

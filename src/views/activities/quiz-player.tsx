@@ -126,6 +126,7 @@ export default function QuizPlayer({ frame, items }: { frame: PlayerFrame; items
         });
 
         if (finishIfDone(nextCounts)) return;
+        frame.reportProgress({ index: index + 1, correct: nextCounts.correct, incorrect: nextCounts.incorrect });
         advanceTimerRef.current = setTimeout(() => {
           setIndex((i) => i + 1);
         }, ADVANCE_MS);
@@ -142,6 +143,27 @@ export default function QuizPlayer({ frame, items }: { frame: PlayerFrame; items
     },
     [item, answered, frame, counts, index, items.length, finishIfDone, toast],
   );
+
+  // keyboard: 1..4 select options, h = toggle hint
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (frame.paused) return;
+      if (e.key === "h" || e.key === "H") {
+        if (item?.promptHint && !answered) {
+          e.preventDefault();
+          setShowHint(true);
+        }
+        return;
+      }
+      const n = Number(e.key);
+      if (item && !answered && n >= 1 && n <= item.options.length) {
+        e.preventDefault();
+        void choose(item.options[n - 1].optionId);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [frame.paused, item, answered, choose]);
 
   if (!item) return null;
 
@@ -220,10 +242,27 @@ export default function QuizPlayer({ frame, items }: { frame: PlayerFrame; items
                 {answered && isCorrect ? <Check className="h-4 w-4" /> : wrongChosen ? <X className="h-4 w-4" /> : i + 1}
               </span>
               <span className="min-w-0 break-words">{o.text}</span>
+              {!answered && (
+                <kbd className="ml-auto rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-slate-400" aria-hidden="true">
+                  {i + 1}
+                </kbd>
+              )}
             </button>
           );
         })}
       </div>
+
+      {!answered && item.options.length > 1 && (
+        <p className="mt-3 hidden text-center text-xs text-muted-foreground sm:block">
+          Tip: press <kbd className="rounded border border-slate-200 bg-slate-50 px-1 font-semibold">1</kbd>–
+          <kbd className="rounded border border-slate-200 bg-slate-50 px-1 font-semibold">{item.options.length}</kbd> to answer
+          {item.promptHint ? (
+            <>
+              , <kbd className="rounded border border-slate-200 bg-slate-50 px-1 font-semibold">H</kbd> for hint
+            </>
+          ) : null}
+        </p>
+      )}
 
       {answered && (
         <p

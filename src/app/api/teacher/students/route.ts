@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
           id: true, name: true, notes: true, level: true, active: true,
           tokenHint: true, tokenCreatedAt: true, tokenRevokedAt: true,
           deactivatedAt: true, lastAccessAt: true, createdAt: true,
+          xp: true, streakDays: true, streakLastDay: true,
         },
       }),
     ]);

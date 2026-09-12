@@ -187,3 +187,39 @@ Stage Summary:
 - Platform COMPLETE per docs/REQUIREMENTS-CHECKLIST.md (50/50 requirements: 47 ✅, 3 🟡 documented deviations/limitations).
 - Demo credentials: teacher@anglopol.local / AngluPol2024! ; student links in data/processed/demo-links.json.
 - Realtime requires gateway access (preview panel / Caddy :81) — direct :3000 access degrades monitor to 3s polling by design.
+
+---
+Task ID: 6 (QA + fixes + gamification + styling round)
+Agent: Z.ai Code (orchestrator)
+Task: Assess project status, browser QA (agent-browser), fix bugs, then extend with new features + detailed styling polish.
+
+Work Log:
+- STATUS ASSESSMENT: worklog showed 50/50 requirements delivered in Task 5. All services verified healthy (Next dev :3000, realtime :3003, DB, backup artifacts). Full browser QA executed: home → teacher login → all 9 teacher views → student private link → dashboard → flashcards (flip/grade/complete) → memory/quiz/fillblank answer paths (API-level) → mobile 375px (student + teacher). One infra incident: the Next dev server died mid-session (unrelated to code; port 3000 stopped listening) — restarted detached via setsid; note for future rounds: plain `&` background jobs are killed when the shell command exits, use setsid.
+
+- BUGS FOUND & FIXED (verification included):
+  1. CRITICAL — answer pipeline: appendEvents used the global `db` client inside db.$transaction → SQLite write-lock contention stalled EVERY answer ~15.1s AND its swallowed exceptions silently dropped ALL ANSWER_* events (event-log hole for analytics/audit). Fix: appendEvents gained an optional Prisma client param; the transaction passes `tx`; catch now rethrows anything except P2002. Verified: latency 15.1s → 0.29s (52x); ANSWER_SUBMITTED/CORRECT/QUESTION_COMPLETED now persist for flashcards, quiz, fillblank; memory practice-miss path intact (rating 0, 0.13s).
+  2. Dashboard accuracy 3330% — client double-multiplied the already-percent API field; fixed in teacher dashboard-view.
+  3. Flashcards header counters (progress x/10, ✓/✗) never updated — reportProgress was only invoked at completion; added per-answer call. Same latent bug fixed in quiz-player and fillblank-player.
+  4. Function-word data quality: quiz prompt for "of" showed mined garbage ("filiżanka herbaty"). Pipeline (process.py) now forces curated-func translations to be THE primary for function words (with exact-duplicate promotion edge case); curated.py fixes ("see"→"widzieć, zobaczyć", "to"→"do (kierunek), dla (cel)", "of"→"z, ze (dopełniacz)"). Pipeline re-run (97s, idempotent) + loader gained a translations refresh pass (36 senses repaired, idempotent — 2nd run = 0 changes). Quiz builder also gained a distractor ambiguity guard (normalized-equality + first-variant conflict detection both against the answer and among options).
+
+- NEW FEATURES (all core-owned, server-authoritative):
+  • Gamification — xp/streakDays/streakLastDay on Student (db push), src/lib/core/gamification.ts (pure functions: xpForSession 10+2/correct cap 40 → ≤50/session; nextStreak UTC-day logic; levels every 150 XP + titles), wired into completeSession (award in response), student dashboard (level medallion + XP bar + streak flame + studiedToday), SessionComplete (+XP banner, level-up callout, streak line), teacher students table Motivation column + profile header chips. Full loop browser-verified: session complete → "+16 XP · Level 1 · streak 1 day ✓" → dashboard shows 16/150 XP.
+  • Per-student CSV progress report — GET /api/teacher/students/[id]/report (summary block + 18-column FSRS detail), Download button in profile header; tested (200, 4.5KB, 41 entries).
+  • Quiz keyboard shortcuts 1-4 + H(hint) with visible kbd badges; FillBlank Enter-to-advance after feedback.
+  • Resume ACTIVE/PAUSED sessions from student dashboard history (Resume pill → /s/activity/:id).
+  • Public stats endpoint /api/teacher/public-stats (aggregate counts only, 30/min rate limit class public:stats).
+
+- STYLING DETAILS:
+  • Home: animated gradient-mesh hero, gradient headline, floating flashcards (parallax CSS float, xl-only to avoid overlap), count-up stat band (15,642 meanings / 15,457 words / 4 activities), staggered section reveals, per-feature tinted icon chips with hover glow, sticky blurred header.
+  • Shared StatCard upgraded (hover lift, top accent line, icon chip) — teacher KPI row now has colored icons; EmptyState upgraded (icon slot, soft bg).
+  • Teacher login: mesh background, entrance animation, focus rings, active-scale buttons.
+  • globals.css: elp-rise/elp-float keyframes, hero-mesh, elp-scroll scrollbars — all reduced-motion aware.
+  • Mobile QA repeated (375px): student gamification strip, teacher KPI cards, home hero all clean.
+
+- VERIFICATION: eslint 0 problems; tsc 0 errors in src/; bun scripts/load-vocabulary.ts idempotent; pipeline re-run idempotent; all 4 activities answer paths re-tested post-fix; flashcards played end-to-end in browser (100%, XP awarded); quiz keyboard answering verified; Resume verified; report CSV downloaded; public-stats live.
+
+Stage Summary:
+- Platform remains 50/50 per docs/REQUIREMENTS-CHECKLIST.md (post-delivery maintenance log appended there).
+- Critical production bug (answer stall + event loss) is FIXED and regression-checked; docs updated (API.md: report/public-stats/award; new docs/GAMIFICATION.md).
+- Remaining known risks: (1) interactive-transaction + SQLite latency makes concurrent writes serialize — acceptable at classroom scale, Postgres removes it; (2) dev server must be started detached (setsid) if it dies; (3) event-log rows for sessions answered BEFORE the fix are permanently absent (documented; FSRS/ReviewLog data was unaffected).
+- Recommended next round: teacher-side "review forecast" chart (7-day due schedule) in student profile, Memory keyboard support (1-9 flip), optional dark theme via next-themes, and E2E capture of the monitor with two browser contexts.

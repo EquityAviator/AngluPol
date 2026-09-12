@@ -13,10 +13,13 @@ import {
   Asterisk,
   ChevronLeft,
   ChevronRight,
+  Download,
+  Flame,
   MoreHorizontal,
   Pencil,
   UserRoundCheck,
   UserRoundX,
+  Zap,
 } from "lucide-react";
 import { studentsApi } from "@/lib/api-client";
 import type { LearningStateRow, StudentProfileResponse } from "@/lib/client-types";
@@ -104,7 +107,7 @@ const BULK_LABELS: Record<BulkAction, string> = {
 // ---------------------------------------------------------------------------
 
 interface SummaryShape {
-  student: { id: string; name: string; notes: string | null; level: string | null; active: boolean; lastAccessAt: string | null; createdAt: string; tokenHint: string };
+  student: { id: string; name: string; notes: string | null; level: string | null; active: boolean; lastAccessAt: string | null; createdAt: string; tokenHint: string; xp: number; streakDays: number; streakLastDay: string | null };
   /** keyed by lowercase learning state ("assigned"…"mastered") */
   counts: Record<string, number>;
   dueCount: number;
@@ -148,6 +151,20 @@ function ProfileHeader({
         </h1>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           {s.level && <span>Level <span className="font-medium text-foreground">{s.level}</span></span>}
+          <span className="inline-flex items-center gap-1">
+            <Zap className="size-3.5 text-amber-500" fill="currentColor" aria-hidden />
+            <span className="font-medium text-foreground tabular-nums">{s.xp} XP</span>
+          </span>
+          <span
+            className={cn(
+              "inline-flex items-center gap-1",
+              s.streakLastDay === new Date().toISOString().slice(0, 10) ? "font-medium text-orange-600" : "",
+            )}
+            title={s.streakLastDay ? `Last study day ${s.streakLastDay}` : "No study streak yet"}
+          >
+            <Flame className={cn("size-3.5", s.streakDays > 0 ? "text-orange-500" : "text-slate-400")} aria-hidden />
+            <span className="tabular-nums">{s.streakDays}-day streak</span>
+          </span>
           <span>Last access <span className="font-medium text-foreground">{formatRelative(s.lastAccessAt)}</span></span>
           <span>Joined {formatDateTime(s.createdAt)}</span>
           <span className="font-mono text-xs">token ···{s.tokenHint ? s.tokenHint.slice(-4) : ""}</span>
@@ -155,6 +172,15 @@ function ProfileHeader({
         {s.notes && <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{s.notes}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-2">
+        <a
+          href={`/api/teacher/students/${s.id}/report`}
+          download
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:outline-none"
+          aria-label={`Download CSV progress report for ${s.name}`}
+          title="Download this student's full progress report (CSV)"
+        >
+          <Download className="size-4" aria-hidden /> Report
+        </a>
         <Button variant="outline" className="h-10 gap-2" onClick={onEdit} aria-label="Edit student details">
           <Pencil className="size-4" aria-hidden /> Edit
         </Button>

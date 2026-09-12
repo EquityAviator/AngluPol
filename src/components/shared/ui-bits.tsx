@@ -28,11 +28,30 @@ export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
-export function EmptyState({ title, hint, action }: { title: string; hint?: string; action?: React.ReactNode }) {
+export function EmptyState({
+  title,
+  hint,
+  action,
+  icon: Icon,
+}: {
+  title: string;
+  hint?: string;
+  action?: React.ReactNode;
+  icon?: React.ComponentType<{ className?: string }>;
+}) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed py-12 px-6 text-center">
+    <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300/80 bg-slate-50/50 py-12 px-6 text-center">
+      {Icon ? (
+        <div className="mb-1 flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-slate-400 shadow-sm ring-1 ring-slate-200">
+          <Icon className="h-6 w-6" aria-hidden="true" />
+        </div>
+      ) : (
+        <div className="mb-1 select-none text-3xl" aria-hidden="true">
+          🌱
+        </div>
+      )}
       <p className="font-medium">{title}</p>
-      {hint && <p className="text-sm text-muted-foreground max-w-md">{hint}</p>}
+      {hint && <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{hint}</p>}
       {action}
     </div>
   );
@@ -43,15 +62,30 @@ export function StatCard({
   value,
   hint,
   accent,
+  icon: Icon,
+  iconTint = "bg-emerald-50 text-emerald-600",
 }: {
   label: string;
   value: React.ReactNode;
   hint?: string;
   accent?: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  iconTint?: string;
 }) {
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-sm">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+    <div className="group relative overflow-hidden rounded-xl border bg-card p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-400/0 via-emerald-400/70 to-emerald-400/0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        aria-hidden="true"
+      />
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+        {Icon && (
+          <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-transform duration-300 group-hover:scale-110", iconTint)} aria-hidden="true">
+            <Icon className="h-4 w-4" />
+          </span>
+        )}
+      </div>
       <p className={cn("mt-1 text-2xl font-semibold tabular-nums", accent)}>{value}</p>
       {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
     </div>

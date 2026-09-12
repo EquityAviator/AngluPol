@@ -91,6 +91,8 @@ enforced), `422 VALIDATION_ERROR`.
 | GET `/api/teacher/stats/distributions` | teacher | `?studentId?` | CEFR / status / activity distributions |
 | GET `/api/teacher/events` | teacher | `?studentId=&sessionId=&type=&page=` | paginated event feed |
 | GET `/api/teacher/reviews` | teacher | `?studentId=&page=` | `ReviewLog` audit trail |
+| GET `/api/teacher/public-stats` | public (30/min) | — | aggregate vocabulary counts only (`{senses, words, activityTypes}`) — no student data |
+| GET `/api/teacher/students/:id/report` | teacher | — | per-student CSV progress report (summary block + FSRS columns) — download |
 
 ## Teacher — sets
 
@@ -145,7 +147,7 @@ cefr, polish, example, categories`; senses are upserted by `senseKey`.
 | POST `/api/student/sessions/:id/events` | student | `{events:[EventSubmission]}` (1–100) | `{stored, duplicates}` — idempotent by `eventId`; **422 `FORBIDDEN_EVENT`** for `ANSWER_CORRECT`/`ANSWER_INCORRECT` |
 | POST `/api/student/sessions/:id/answer` | student | `{senseId, itemId?, payload, direction?, responseTimeMs?}` | grading outcome `{correct, rating, feedback}` — the ONLY path that applies FSRS |
 | POST `/api/student/sessions/:id/mirror` | student | `{state, version, activityType}` | `{ok:true, version}` — REST mirror persistence (authoritative fallback for the socket) |
-| POST `/api/student/sessions/:id/complete` | student | `{score?, finalMirror?}` | `{summary}` — session → `COMPLETED`, assignment scored |
+| POST `/api/student/sessions/:id/complete` | student | `{score?, finalMirror?}` | `{summary}` — session → `COMPLETED`, assignment scored; includes `award` (XP/streak, see docs/GAMIFICATION.md) |
 | POST `/api/student/sessions/:id/pause` | student | `{paused:boolean}` | `{session}` — appends `ACTIVITY_PAUSED`/`ACTIVITY_RESUMED` server-side (clients must not double-send) |
 
 All student endpoints enforce object-level ownership (`assertStudentOwnership`);

@@ -322,7 +322,7 @@ export const studentApi = {
   mirror: (id: string, state: Record<string, unknown>) =>
     request<{ ok: boolean; version: number }>(`/api/student/sessions/${id}/mirror`, { body: { state }, student: true }),
   complete: (id: string, body: { score?: number; finalMirror?: Record<string, unknown> | null } = {}) =>
-    request<{ ok: boolean; alreadyCompleted: boolean; score: number | null; correctCount: number; incorrectCount: number }>(`/api/student/sessions/${id}/complete`, { body, student: true }),
+    request<{ ok: boolean; alreadyCompleted: boolean; score: number | null; correctCount: number; incorrectCount: number; award: import("./client-types").SessionAward | null }>(`/api/student/sessions/${id}/complete`, { body, student: true }),
   pause: (id: string, paused: boolean) =>
     request<{ status: string }>(`/api/student/sessions/${id}/pause`, { body: { paused }, student: true }),
 };

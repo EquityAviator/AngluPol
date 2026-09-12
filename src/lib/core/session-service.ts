@@ -9,11 +9,13 @@
 // ============================================================================
 
 import { randomUUID } from "crypto";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ApiError } from "@/lib/api-utils";
 import { getActivityModule, normalizeConfig, type ActivityConfig, type SenseInput } from "@/lib/activities/registry";
 import { EventType, type ActivityTypeValue, type EventSubmission } from "./events";
 import { processReview, touchEncountered } from "./result-processor";
+import { levelFromXp, levelTitle, nextStreak, xpForSession, type SessionAward } from "./gamification";
 import type { Rating } from "./fsrs";
 
 // ---------------------------------------------------------------------------
@@ -125,6 +127,7 @@ export async function appendEvents(
   studentId: string,
   activityType: string,
   events: EventSubmission[],
+  client: Prisma.TransactionClient | PrismaClient = db,
 ): Promise<{ stored: number; duplicates: number }> {
   let stored = 0;
   let duplicates = 0;
@@ -132,13 +135,13 @@ export async function appendEvents(
   // one max-sequence lookup per batch (not per event)
   let sequence = 0;
   if (sessionId) {
-    const agg = await db.learningEvent.aggregate({
+    const agg = await client.learningEvent.aggregate({
       where: { sessionId },
       _max: { sequence: true },
     });
     sequence = agg._max.sequence ?? 0;
   } else {
-    const agg = await db.learningEvent.aggregate({
+    const agg = await client.learningEvent.aggregate({
       where: { studentId },
       _max: { sequence: true },
     });
@@ -148,7 +151,7 @@ export async function appendEvents(
   for (const ev of events) {
     sequence += 1;
     try {
-      await db.learningEvent.create({
+      await client.learningEvent.create({
         data: {
           id: ev.eventId,
           sessionId: sessionId,
@@ -166,9 +169,14 @@ export async function appendEvents(
         },
       });
       stored++;
-    } catch {
-      // unique PK violation → duplicate event, idempotent no-op
-      duplicates++;
+    } catch (err) {
+      // unique PK violation → duplicate event, idempotent no-op;
+      // any OTHER failure must surface (never silently drop learning data)
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+        duplicates++;
+      } else {
+        throw err;
+      }
     }
   }
   return { stored, duplicates };
@@ -343,7 +351,7 @@ export async function processAnswer(input: AnswerInput): Promise<AnswerResult> {
         payload: { activityType: session.type, itemId: input.itemId ?? null },
       },
     ];
-    await appendEvents(session.id, session.studentId, session.type, eventsToWrite);
+    await appendEvents(session.id, session.studentId, session.type, eventsToWrite, tx);
 
     const review = await processReview(tx, {
       studentId: session.studentId,
@@ -464,7 +472,7 @@ export async function completeSession(
     throw new ApiError(403, "FORBIDDEN", "This session belongs to another student");
   }
   if (session.status === "COMPLETED") {
-    return { alreadyCompleted: true, session };
+    return { alreadyCompleted: true, session, award: null };
   }
 
   const total = session.correctCount + session.incorrectCount;
@@ -491,7 +499,34 @@ export async function completeSession(
     }).catch(() => undefined);
   }
 
-  return { alreadyCompleted: false, session: updated, score };
+  // ---- gamification award (server-side; only real completions qualify) -----
+  const student = await db.student.findUnique({
+    where: { id: studentId },
+    select: { xp: true, streakDays: true, streakLastDay: true },
+  });
+  let award: SessionAward | null = null;
+  if (student) {
+    const xpEarned = xpForSession(session.correctCount);
+    const levelBefore = levelFromXp(student.xp);
+    const streak = nextStreak(student.streakDays, student.streakLastDay);
+    const xpTotal = student.xp + xpEarned;
+    await db.student.update({
+      where: { id: studentId },
+      data: { xp: xpTotal, streakDays: streak.streakDays, streakLastDay: streak.lastDay },
+    });
+    const level = levelFromXp(xpTotal);
+    award = {
+      xpEarned,
+      xpTotal,
+      level,
+      levelTitle: levelTitle(level),
+      levelUp: level > levelBefore,
+      streakDays: streak.streakDays,
+      streakIncreased: streak.streakIncreased,
+    };
+  }
+
+  return { alreadyCompleted: false, session: updated, score, award };
 }
 
 export async function pauseSession(sessionId: string, studentId: string, paused: boolean) {

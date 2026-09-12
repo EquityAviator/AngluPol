@@ -8,6 +8,7 @@
 import { useMemo, useState } from "react";
 import {
   CircleSlash,
+  Flame,
   KeyRound,
   Link2,
   Plus,
@@ -15,6 +16,7 @@ import {
   Search,
   UserRoundCheck,
   UserRoundX,
+  Zap,
 } from "lucide-react";
 import { studentsApi, type StudentCreateResult } from "@/lib/api-client";
 import type { StudentRow } from "@/lib/client-types";
@@ -470,11 +472,12 @@ export default function StudentsView() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px] text-sm">
+            <table className="w-full min-w-[980px] text-sm">
               <thead>
                 <tr className="border-b bg-slate-50/80 text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-3 font-medium">Student</th>
                   <th className="px-3 py-3 font-medium">Level</th>
+                  <th className="px-3 py-3 font-medium">Motivation</th>
                   <th className="px-3 py-3 font-medium">Status</th>
                   <th className="px-3 py-3 font-medium">States</th>
                   <th className="px-3 py-3 font-medium">Due</th>
@@ -512,6 +515,27 @@ export default function StudentsView() {
                       </div>
                     </td>
                     <td className="px-3 py-3 text-muted-foreground">{s.level ?? "—"}</td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-amber-800"
+                          title={`${s.xp} XP total`}
+                        >
+                          <Zap className="size-3" fill="currentColor" aria-hidden /> {s.xp} XP
+                        </span>
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums",
+                            s.streakLastDay && new Date(s.streakLastDay + "T23:59:59Z").getTime() > Date.now() - 36 * 3600_000
+                              ? "border-orange-200 bg-orange-50 text-orange-700"
+                              : "border-slate-200 bg-slate-50 text-slate-500",
+                          )}
+                          title={s.streakLastDay ? `Last study day ${s.streakLastDay}` : "No streak yet"}
+                        >
+                          <Flame className={cn("size-3", s.streakDays > 0 ? "text-orange-500" : "text-slate-400")} aria-hidden /> {s.streakDays}d
+                        </span>
+                      </div>
+                    </td>
                     <td className="px-3 py-3">
                       <span
                         className={cn(

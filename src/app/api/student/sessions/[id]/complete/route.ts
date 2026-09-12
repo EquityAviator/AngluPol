@@ -23,6 +23,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       score: result.session.score,
       correctCount: result.session.correctCount,
       incorrectCount: result.session.incorrectCount,
+      // gamification award (null when the session was already completed)
+      award: result.award,
     });
   } catch (err) {
     return handleApiError(err);

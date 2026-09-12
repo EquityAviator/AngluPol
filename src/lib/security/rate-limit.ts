@@ -60,6 +60,7 @@ export const RATE_LIMITS = {
   "teacher:api": [600, 60_000] as const,
   "export:api": [12, 60_000] as const,
   "import:api": [6, 60_000] as const,
+  "public:stats": [30, 60_000] as const, // landing-page aggregate counts
 } as const;
 
 export type RateLimitClass = keyof typeof RATE_LIMITS;

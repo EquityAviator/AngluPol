@@ -198,6 +198,7 @@ export default function StudentApp({ entryToken, route }: { entryToken: string |
             )
           }
           onOpenWords={() => setTab("words")}
+          onResumeSession={(sessionId) => navigate(`/s/activity/${sessionId}`)}
         />
       ) : (
         <div className="flex justify-center py-16">

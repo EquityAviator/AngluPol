@@ -46,6 +46,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         active: student.active, tokenHint: student.tokenHint, tokenCreatedAt: student.tokenCreatedAt,
         tokenRevokedAt: student.tokenRevokedAt, deactivatedAt: student.deactivatedAt,
         lastAccessAt: student.lastAccessAt, createdAt: student.createdAt,
+        xp: student.xp, streakDays: student.streakDays, streakLastDay: student.streakLastDay,
       },
       counts: {
         assigned: counts2["ASSIGNED"] ?? 0,

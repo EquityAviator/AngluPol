@@ -282,8 +282,21 @@ def extract_senses(entries: List[DictEntry]) -> List[Sense]:
             s.cefr_source = "curated"
             s.cefr_confidence = "HIGH"
         pol = fw_data["polish"]
-        if not any(t["polish"].split(",")[0].strip() == pol.split(",")[0].strip() for t in s.translations):
-            s.translations.append({"polish": pol, "primary": False, "register": None, "source": "curated-func@1"})
+        # curated translation ALWAYS exists for function words and ALWAYS
+        # wins primacy: mined dictionary rows for function words are often
+        # phrase fragments ("filiżanka herbaty" for "of"), never real
+        # translations of the bare function word.
+        if not any(t["polish"] == pol for t in s.translations):
+            s.translations.append({"polish": pol, "primary": True, "register": None, "source": "curated-func@1"})
+        elif not any(t["source"] == "curated-func@1" for t in s.translations):
+            # same text arrived via the dictionary — promote that row instead
+            # of adding a duplicate, so primacy still lands on the curated text
+            for t in s.translations:
+                if t["polish"] == pol:
+                    t["source"] = "curated-func@1"
+                    break
+        for t in s.translations:
+            t["primary"] = t["source"] == "curated-func@1"
 
     log.info("extract_senses: %d senses (incl. %d curated words)",
              len(senses), len(curated_words))

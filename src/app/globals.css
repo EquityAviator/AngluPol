@@ -120,3 +120,51 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ==========================================================================
+   AngluPol motion & decoration layer (reduced-motion aware)
+   ========================================================================== */
+
+@keyframes elp-rise {
+  0% { opacity: 0; transform: translateY(14px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.elp-rise {
+  opacity: 0;
+  animation: elp-rise 0.55s cubic-bezier(0.2, 0.7, 0.25, 1) forwards;
+}
+
+@keyframes elp-float {
+  0%, 100% { transform: translateY(0) rotate(6deg); }
+  50% { transform: translateY(-14px) rotate(4deg); }
+}
+@keyframes elp-float-slow {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-10px) rotate(-1deg); }
+}
+@keyframes elp-float-slower {
+  0%, 100% { transform: translateY(0) rotate(3deg); }
+  50% { transform: translateY(-8px) rotate(1.5deg); }
+}
+.hero-float { animation: elp-float 6s ease-in-out infinite; }
+.hero-float-slow { animation: elp-float-slow 7.5s ease-in-out infinite; }
+.hero-float-slower { animation: elp-float-slower 9s ease-in-out infinite; }
+
+/* soft animated gradient mesh behind the hero */
+.hero-mesh {
+  background-image:
+    radial-gradient(42rem 20rem at 18% -10%, rgba(16, 185, 129, 0.10), transparent 60%),
+    radial-gradient(38rem 18rem at 85% 8%, rgba(139, 92, 246, 0.08), transparent 60%),
+    radial-gradient(30rem 16rem at 55% 110%, rgba(245, 158, 11, 0.07), transparent 60%);
+}
+
+/* nicer scrollbars for panel scrollers */
+.elp-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.elp-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 8px; }
+.elp-scroll::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
+.elp-scroll::-webkit-scrollbar-track { background: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .elp-rise { animation: none !important; opacity: 1 !important; }
+  .hero-float, .hero-float-slow, .hero-float-slower { animation: none !important; }
+}

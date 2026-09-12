@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generatedAt": "2026-09-12T17:42:57.697539Z",
+  "generatedAt": "2026-09-12T18:32:33.895357Z",
   "pipelineVersion": "1.0.0",
   "sources": [
    {
@@ -10630,7 +10630,7 @@
    "translations": [
     {
      "polish": "o",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -10651,6 +10651,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "o, około",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -10677,16 +10683,7 @@
      "isPrimary": false
     }
    ],
-   "relations": [
-    {
-     "to": "against_preposition_01",
-     "type": "SYNONYM"
-    },
-    {
-     "to": "oh_other_01",
-     "type": "SYNONYM"
-    }
-   ]
+   "relations": []
   },
   {
    "senseKey": "above_other_01",
@@ -24075,10 +24072,6 @@
    ],
    "relations": [
     {
-     "to": "about_preposition_01",
-     "type": "SYNONYM"
-    },
-    {
      "to": "oh_other_01",
      "type": "SYNONYM"
     }
@@ -29148,7 +29141,7 @@
    "translations": [
     {
      "polish": "wszyscy",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -29175,6 +29168,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "wszyscy, wszystko",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -35874,7 +35873,7 @@
    "translations": [
     {
      "polish": "i",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -35895,6 +35894,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "i, a",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -52018,7 +52023,7 @@
    "translations": [
     {
      "polish": "przy",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -52045,6 +52050,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "w, przy",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -58771,10 +58782,6 @@
    ],
    "relations": [
     {
-     "to": "so_other_01",
-     "type": "SYNONYM"
-    },
-    {
      "to": "yes_other_01",
      "type": "SYNONYM"
     }
@@ -59560,7 +59567,7 @@
    "translations": [
     {
      "polish": "w tył",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -59587,6 +59594,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "z powrotem, tył",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -59613,12 +59626,7 @@
      "isPrimary": false
     }
    ],
-   "relations": [
-    {
-     "to": "backward_adjective_01",
-     "type": "SYNONYM"
-    }
-   ]
+   "relations": []
   },
   {
    "senseKey": "backbiting_noun_01",
@@ -60571,12 +60579,7 @@
      "isPrimary": false
     }
    ],
-   "relations": [
-    {
-     "to": "back_other_01",
-     "type": "SYNONYM"
-    }
-   ]
+   "relations": []
   },
   {
    "senseKey": "backwater_noun_01",
@@ -103774,7 +103777,7 @@
      "polish": "ale",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     },
     {
      "polish": "jednak",
@@ -274391,7 +274394,7 @@
    "translations": [
     {
      "polish": "dla",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -274418,6 +274421,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "dla, na",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -284448,7 +284457,7 @@
    "translations": [
     {
      "polish": "z",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -284457,6 +284466,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "z, od",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -284479,12 +284494,7 @@
      "isPrimary": true
     }
    ],
-   "relations": [
-    {
-     "to": "with_preposition_01",
-     "type": "SYNONYM"
-    }
-   ]
+   "relations": []
   },
   {
    "senseKey": "frond_noun_01",
@@ -302269,7 +302279,7 @@
      "polish": "dobry",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     },
     {
      "polish": "niezły",
@@ -322915,7 +322925,7 @@
      "polish": "on",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     },
     {
      "polish": "samiec",
@@ -327873,7 +327883,7 @@
      "polish": "tutaj",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     },
     {
      "polish": "tu",
@@ -331737,7 +331747,7 @@
      "polish": "jego",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -338982,7 +338992,7 @@
    "translations": [
     {
      "polish": "jak",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -339009,6 +339019,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "jak, jak bardzo",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -381762,7 +381778,7 @@
    "translations": [
     {
      "polish": "to",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -381789,6 +381805,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "to, ono",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -393063,7 +393085,7 @@
    "translations": [
     {
      "polish": "znać",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -393084,6 +393106,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "wiedzieć, znać",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -430468,7 +430496,7 @@
    "translations": [
     {
      "polish": "mnie",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -430489,6 +430517,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "mnie, mi",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -458524,7 +458558,7 @@
      "polish": "mój",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -468081,7 +468115,7 @@
    "translations": [
     {
      "polish": "nie",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -468108,6 +468142,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "nie, żaden",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -478545,7 +478585,7 @@
    "translations": [
     {
      "polish": "filiżanka herbaty",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -478574,8 +478614,8 @@
      "source": "freedict-eng-pol"
     },
     {
-     "polish": "z (dopełniacz)",
-     "primary": false,
+     "polish": "z, ze (dopełniacz)",
+     "primary": true,
      "register": null,
      "source": "curated-func@1"
     }
@@ -478604,12 +478644,7 @@
      "isPrimary": false
     }
    ],
-   "relations": [
-    {
-     "to": "teacup_noun_01",
-     "type": "SYNONYM"
-    }
-   ]
+   "relations": []
   },
   {
    "senseKey": "off-colour_adjective_01",
@@ -479959,10 +479994,6 @@
     }
    ],
    "relations": [
-    {
-     "to": "about_preposition_01",
-     "type": "SYNONYM"
-    },
     {
      "to": "against_preposition_01",
      "type": "SYNONYM"
@@ -626021,7 +626052,7 @@
    "translations": [
     {
      "polish": "widzieć",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -626048,6 +626079,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "widzieć, zobaczyć",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -635244,7 +635281,7 @@
      "polish": "ona",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     },
     {
      "polish": "samica",
@@ -657346,7 +657383,7 @@
    "translations": [
     {
      "polish": "tak",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -657373,6 +657410,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "tak, więc",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -657395,16 +657438,7 @@
      "isPrimary": true
     }
    ],
-   "relations": [
-    {
-     "to": "aye_other_01",
-     "type": "SYNONYM"
-    },
-    {
-     "to": "yes_other_01",
-     "type": "SYNONYM"
-    }
-   ]
+   "relations": []
   },
   {
    "senseKey": "soak_other_01",
@@ -708396,12 +708430,7 @@
      "isPrimary": false
     }
    ],
-   "relations": [
-    {
-     "to": "of_preposition_01",
-     "type": "SYNONYM"
-    }
-   ]
+   "relations": []
   },
   {
    "senseKey": "teak_noun_01",
@@ -714774,7 +714803,7 @@
    "translations": [
     {
      "polish": "ten",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -714801,6 +714830,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "ten, że",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -714823,12 +714858,7 @@
      "isPrimary": true
     }
    ],
-   "relations": [
-    {
-     "to": "this_other_01",
-     "type": "SYNONYM"
-    }
-   ]
+   "relations": []
   },
   {
    "senseKey": "thatched_adjective_01",
@@ -716254,7 +716284,7 @@
    "translations": [
     {
      "polish": "oni",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -716263,6 +716293,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "oni, one",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -716909,7 +716945,7 @@
    "translations": [
     {
      "polish": "myśleć",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -716936,6 +716972,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "myśleć, sądzić",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -717415,7 +717457,7 @@
    "translations": [
     {
      "polish": "ten",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -717442,6 +717484,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "to, ten",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -717468,12 +717516,7 @@
      "isPrimary": false
     }
    ],
-   "relations": [
-    {
-     "to": "that_other_01",
-     "type": "SYNONYM"
-    }
-   ]
+   "relations": []
   },
   {
    "senseKey": "thistle_noun_01",
@@ -723488,7 +723531,7 @@
    "translations": [
     {
      "polish": "kochać",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -723517,8 +723560,8 @@
      "source": "freedict-eng-pol"
     },
     {
-     "polish": "do, do (kierunek)",
-     "primary": false,
+     "polish": "do (kierunek), dla (cel)",
+     "primary": true,
      "register": null,
      "source": "curated-func@1"
     }
@@ -773543,7 +773586,7 @@
      "polish": "chcieć",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     },
     {
      "polish": "trzeba",
@@ -778071,7 +778114,7 @@
      "polish": "my",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -782342,7 +782385,7 @@
    "translations": [
     {
      "polish": "co",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -782357,6 +782400,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "co, jaki",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -784670,13 +784719,13 @@
    "translations": [
     {
      "polish": "Światowa Organizacja Zdrowia",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
     {
      "polish": "kto, który",
-     "primary": false,
+     "primary": true,
      "register": null,
      "source": "curated-func@1"
     }
@@ -785449,7 +785498,7 @@
      "polish": "dlaczego",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     },
     {
      "polish": "czemu",
@@ -789612,7 +789661,7 @@
    "translations": [
     {
      "polish": "z",
-     "primary": true,
+     "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
     },
@@ -789639,6 +789688,12 @@
      "primary": false,
      "register": null,
      "source": "freedict-eng-pol"
+    },
+    {
+     "polish": "z, ze",
+     "primary": true,
+     "register": null,
+     "source": "curated-func@1"
     }
    ],
    "examples": [
@@ -789661,12 +789716,7 @@
      "isPrimary": true
     }
    ],
-   "relations": [
-    {
-     "to": "from_preposition_01",
-     "type": "SYNONYM"
-    }
-   ]
+   "relations": []
   },
   {
    "senseKey": "withdraw_verb_01",
@@ -797717,7 +797767,7 @@
      "polish": "tak",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     },
     {
      "polish": "nie",
@@ -797755,10 +797805,6 @@
    "relations": [
     {
      "to": "aye_other_01",
-     "type": "SYNONYM"
-    },
-    {
-     "to": "so_other_01",
      "type": "SYNONYM"
     }
    ]
@@ -798261,7 +798307,7 @@
      "polish": "ty",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     },
     {
      "polish": "wy",
@@ -798485,7 +798531,7 @@
      "polish": "twój",
      "primary": true,
      "register": null,
-     "source": "freedict-eng-pol"
+     "source": "curated-func@1"
     },
     {
      "polish": "wasz",

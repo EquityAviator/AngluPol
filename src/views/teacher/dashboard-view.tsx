@@ -12,9 +12,12 @@ import {
   CircleHelp,
   ClipboardList,
   Flag,
+  Layers,
   Play,
   RadioTower,
   RefreshCw,
+  Target,
+  Users,
   XCircle,
   type LucideIcon,
 } from "lucide-react";
@@ -211,26 +214,33 @@ export default function DashboardView() {
           label="Students"
           value={d?.students.total ?? "—"}
           hint={`${d?.students.activeLastWeek ?? 0} active last 7 days`}
+          icon={Users}
         />
         <StatCard
           label="Due today"
           value={d?.dueToday ?? "—"}
           hint="reviews scheduled for today"
           accent={cn((d?.dueToday ?? 0) > 0 && "text-amber-600")}
+          icon={Target}
+          iconTint="bg-amber-50 text-amber-600"
         />
         <StatCard
           label="Answers (24h)"
           value={d?.activity.answers24h ?? "—"}
           hint={
-            d?.activity.accuracy24h != null ? `${Math.round(d.activity.accuracy24h * 100)}% accuracy` : "no answers yet"
+            d?.activity.accuracy24h != null ? `${d.activity.accuracy24h}% accuracy` : "no answers yet"
           }
+          icon={Activity}
+          iconTint="bg-teal-50 text-teal-600"
         />
         <StatCard
           label="Vocabulary"
           value={d?.vocabulary.activeSenses ?? "—"}
           hint={`${d?.vocabulary.words ?? 0} words · ${d?.vocabulary.totalSessions ?? 0} sessions`}
+          icon={Layers}
+          iconTint="bg-violet-50 text-violet-600"
         />
-        <StatCard label="Active assignments" value={activeAssignments} hint="assigned or in progress" />
+        <StatCard label="Active assignments" value={activeAssignments} hint="assigned or in progress" icon={ClipboardList} iconTint="bg-rose-50 text-rose-600" />
       </div>
 
       {/* Learning-state pipeline */}

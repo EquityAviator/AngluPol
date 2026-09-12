@@ -120,6 +120,19 @@ export default function FillBlankPlayer({ frame, items }: { frame: PlayerFrame; 
     setIndex((i) => i + 1);
   }, []);
 
+  // keyboard: Enter submits, and once feedback is shown Enter advances
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (frame.paused) return;
+      if (e.key === "Enter" && answered && result && index + 1 < items.length) {
+        e.preventDefault();
+        advance();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [frame.paused, answered, result, index, items.length, advance]);
+
   const submit = useCallback(async () => {
     if (!item || answered || frame.paused) return;
     const response = value.trim();
@@ -157,6 +170,7 @@ export default function FillBlankPlayer({ frame, items }: { frame: PlayerFrame; 
       });
 
       if (finishIfDone(nextCounts)) return;
+      frame.reportProgress({ index: index + 1, correct: nextCounts.correct, incorrect: nextCounts.incorrect });
       advanceTimerRef.current = setTimeout(advance, ADVANCE_MS);
     } catch (err) {
       setAnswered(false);
@@ -302,11 +316,14 @@ export default function FillBlankPlayer({ frame, items }: { frame: PlayerFrame; 
             )}
           </div>
           {index + 1 < items.length && (
-            <div className="mt-3 flex justify-end">
+            <div className="mt-3 flex items-center justify-between">
+              <span className="hidden text-xs text-muted-foreground sm:block">
+                press <kbd className="rounded border border-slate-200 bg-white px-1 font-semibold">Enter</kbd> to continue
+              </span>
               <button
                 type="button"
                 onClick={advance}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:outline-none"
+                className="ml-auto inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:outline-none"
               >
                 Next <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
