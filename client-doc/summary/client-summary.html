@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AngluPol Learning Platform — Client Summary</title>
+<meta name="author" content="Muhammad Hamza Mushtaq">
+<meta name="description" content="Plain-language client summary of the AngluPol English–Polish learning platform.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  @page { size: 794px 1123px; margin: 0; }
+  :root {
+    --bg: #f2f5f3;
+    --card: #ffffff;
+    --ink: #1c211e;
+    --muted: #64706a;
+    --accent: #2a8759;
+    --deep: #335042;
+    --line: #d9e4dd;
+    --soft: #e9f2ec;
+    --amber: #a18347;
+    --amber-bg: #f6f0e0;
+  }
+  html, body {
+    margin: 0; padding: 0;
+    width: 794px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Inter', 'Liberation Sans', sans-serif;
+    font-size: 13px;
+    line-height: 1.58;
+  }
+  * { box-sizing: border-box; }
+  @media screen {
+    html { height: auto; display: flex; justify-content: center; background: #dfe5e1; }
+    body { margin: 20px auto; box-shadow: 0 0 40px rgba(0,0,0,0.12); }
+  }
+
+  /* ───────────────────────── Cover ───────────────────────── */
+  .cover {
+    width: 794px; height: 1123px;
+    position: relative;
+    break-after: page;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .cover-grid {
+    position: absolute; inset: 0;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(42,135,89,0.05) 0px, rgba(42,135,89,0.05) 0.5px, transparent 0.5px, transparent 50px),
+      repeating-linear-gradient(90deg, rgba(42,135,89,0.05) 0px, rgba(42,135,89,0.05) 0.5px, transparent 0.5px, transparent 50px);
+  }
+  .cover-anchor {
+    position: absolute; left: 95px; top: 112px; bottom: 112px; width: 8px;
+    background: var(--accent);
+  }
+  .cover-chip {
+    position: absolute; right: 64px; top: 168px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+    padding: 8px 18px; font-size: 11px; font-weight: 700; letter-spacing: 2.5px;
+    text-transform: uppercase; color: var(--accent);
+  }
+  .cover-kicker {
+    position: absolute; left: 175px; top: 176px;
+    font-size: 13px; font-weight: 500; letter-spacing: 4px; text-transform: uppercase;
+    color: var(--ink); opacity: 0.55;
+  }
+  .cover-hero1 {
+    position: absolute; left: 175px; top: 302px;
+    font-size: 46pt; font-weight: 900; line-height: 1.08; color: var(--ink);
+  }
+  .cover-hero2 {
+    position: absolute; left: 175px; top: 382px;
+    font-size: 46pt; font-weight: 900; line-height: 1.08; color: var(--accent);
+  }
+  .cover-sub {
+    position: absolute; left: 175px; top: 520px;
+    font-size: 15pt; font-weight: 700; color: var(--deep);
+    letter-spacing: 0.5px;
+  }
+  .cover-summary {
+    position: absolute; left: 175px; top: 572px;
+    font-size: 13.5pt; font-weight: 400; line-height: 1.65;
+    color: var(--ink); opacity: 0.85; max-width: 470px;
+  }
+  .cover-points {
+    position: absolute; left: 175px; top: 770px;
+    display: flex; flex-wrap: wrap; gap: 10px; max-width: 520px;
+  }
+  .cover-point {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 16px; font-size: 11.5px; font-weight: 600; color: var(--deep);
+  }
+  .cover-point b { color: var(--accent); font-weight: 800; }
+  .cover-meta {
+    position: absolute; left: 175px; top: 900px;
+    font-size: 15pt; font-weight: 600; color: var(--ink);
+  }
+  .cover-meta .sub {
+    display: block; margin-top: 8px;
+    font-size: 12pt; font-weight: 400; color: var(--muted);
+  }
+  .cover-footer {
+    position: absolute; left: 175px; bottom: 70px;
+    font-size: 11pt; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--ink); opacity: 0.55;
+  }
+
+  /* ───────────────────────── Content ───────────────────────── */
+  .main-content { padding: 54px 64px 42px 64px; }
+
+  .chapter-header { break-after: avoid; break-inside: avoid; margin-top: 22px; }
+  .chapter-header:first-child { margin-top: 0; }
+  .section-tag {
+    display: inline-block;
+    font-size: 10.5px; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase;
+    color: var(--accent); background: var(--soft);
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 4px 12px; margin-bottom: 10px;
+  }
+  .section-title {
+    font-size: 24px; font-weight: 800; line-height: 1.25; color: var(--ink);
+    margin-bottom: 5px;
+  }
+  .section-lede { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+  .divider { height: 6px; width: 56px; background: var(--accent); border-radius: 3px; margin-bottom: 14px; }
+
+  .body-text { margin: 0 0 12px 0; max-width: 660px; }
+  .lead-para {
+    font-size: 14.5px; line-height: 1.7; color: var(--ink);
+    background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: 12px; padding: 17px 22px;
+    break-inside: avoid; margin-bottom: 12px;
+  }
+
+  .role-head { break-after: avoid; break-inside: avoid; margin: 18px 0 10px 0; }
+  .role-title { font-size: 16.5px; font-weight: 800; color: var(--deep); }
+  .role-title .dot { color: var(--accent); }
+  .role-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+  .cap-card {
+    break-inside: avoid;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 13px 16px 11px 16px; margin-bottom: 14px;
+  }
+  .cap-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 9px; }
+  .cap-num {
+    flex-shrink: 0;
+    width: 30px; height: 30px; border-radius: 9px;
+    background: var(--soft); color: var(--accent);
+    font-size: 14px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 2px;
+  }
+  .cap-title { font-size: 14px; font-weight: 800; color: var(--ink); line-height: 1.35; }
+  .cap-text { font-size: 12px; color: var(--muted); line-height: 1.52; margin-top: 2px; }
+
+  .shot {
+    height: 288px; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: #fbfcfb;
+  }
+  .shot img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+  .shot-caption { font-size: 10.5px; color: var(--muted); margin-top: 7px; }
+  .shot-caption b { color: var(--deep); }
+
+  .duo { display: flex; flex-wrap: wrap; gap: 12px; }
+  .duo .shot { flex: 1 1 300px; min-width: 280px; height: 180px; }
+  .duo .shot img { object-position: center top; }
+
+  .split { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .split .split-text { flex: 1 1 300px; min-width: 280px; }
+  .split .split-media { flex: 0 0 228px; }
+  .split .split-media .shot { height: 330px; }
+
+  /* checklist table */
+  table.checklist {
+    width: 100%; border-collapse: separate; border-spacing: 2px 0;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    overflow: hidden;
+  }
+  table.checklist thead { display: table-header-group; }
+  table.checklist th {
+    background: var(--deep); color: #ffffff;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    text-align: left; padding: 9px 12px;
+  }
+  table.checklist td {
+    padding: 8px 12px; font-size: 12px; line-height: 1.48;
+    border-top: 1px solid var(--line); vertical-align: top;
+    overflow-wrap: break-word;
+  }
+  table.checklist tr:nth-child(even) td { background: #f7faf8; }
+  table.checklist td.ask { font-weight: 600; color: var(--ink); width: 58%; }
+  table.checklist td.ans { width: 42%; color: var(--muted); }
+  .pill {
+    display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.6px;
+    border-radius: 999px; padding: 3px 10px; margin-right: 7px; vertical-align: 1px;
+  }
+  .pill-yes { background: var(--soft); color: var(--accent); border: 1px solid #cbe2d4; }
+  .pill-note { background: var(--amber-bg); color: var(--amber); border: 1px solid #e7dcc0; }
+  .pill-no { background: #eceff4; color: #5a6572; border: 1px solid #d5dce4; }
+  .ans .note { display: block; margin-top: 4px; }
+
+  /* quick start */
+  .step {
+    break-inside: avoid;
+    display: flex; gap: 13px; align-items: center;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 14px 10px 10px; margin-bottom: 10px;
+  }
+  .step-num {
+    flex-shrink: 0;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--accent); color: #ffffff;
+    font-size: 15px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step-body { flex: 1 1 auto; min-width: 240px; }
+  .step-title { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+  .step-text { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  .step-shot {
+    flex-shrink: 0;
+    width: 150px; height: 84px; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 8px; background: #fbfcfb;
+  }
+  .step-shot img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+
+  /* next steps */
+  .next-card {
+    break-inside: avoid;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 13px 16px; margin-bottom: 10px;
+    display: flex; gap: 13px;
+  }
+  .next-icon {
+    flex-shrink: 0;
+    width: 30px; height: 30px; border-radius: 9px; margin-top: 2px;
+    background: var(--amber-bg); color: var(--amber);
+    font-size: 14px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .next-title { font-size: 13.5px; font-weight: 800; }
+  .next-text { font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .next-step { font-size: 12px; color: var(--deep); font-weight: 600; margin-top: 3px; }
+  .next-step b { color: var(--accent); }
+
+  .support-box {
+    break-inside: avoid;
+    background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: 12px; padding: 16px 20px;
+    font-size: 12.5px; line-height: 1.65; color: var(--ink);
+  }
+
+  .closing {
+    break-inside: avoid;
+    margin-top: 14px;
+    background: var(--deep); border-radius: 14px;
+    padding: 20px 26px; color: #ffffff;
+    display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+  }
+  .closing .who { font-size: 14px; font-weight: 800; }
+  .closing .what { font-size: 11.5px; opacity: 0.82; margin-top: 3px; }
+  .closing .sign {
+    font-size: 12px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 999px; padding: 8px 18px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ COVER ═══════════════ -->
+<div class="cover">
+  <div class="cover-grid"></div>
+  <div class="cover-anchor"></div>
+  <div class="cover-chip">Plain-language walkthrough</div>
+  <div class="cover-kicker">Client Summary</div>
+  <div class="cover-hero1">AngluPol</div>
+  <div class="cover-hero2">Learning Platform</div>
+  <div class="cover-sub">What it is · What you can do with it · What happens next</div>
+  <div class="cover-summary">
+    The short version of the platform we built together — written for everyday readers.
+    No technical jargon, no diagrams: just what the system does for you and your students,
+    what was promised and what was delivered, and the few honest items still on the list.
+  </div>
+  <div class="cover-points">
+    <div class="cover-point"><b>4</b>&nbsp; practice activities</div>
+    <div class="cover-point"><b>15,000+</b>&nbsp; word meanings built in</div>
+    <div class="cover-point"><b>Live</b>&nbsp; classroom monitoring</div>
+    <div class="cover-point"><b>Private</b>&nbsp; student links — no passwords</div>
+  </div>
+  <div class="cover-meta">
+    Prepared by Muhammad Hamza Mushtaq
+    <span class="sub">Version 1.0 &nbsp;·&nbsp; September 2026</span>
+  </div>
+  <div class="cover-footer">Client Delivery Documentation</div>
+</div>
+
+<!-- ═══════════════ BODY ═══════════════ -->
+<div class="main-content">
+
+  <!-- 1 · The big picture -->
+  <div class="chapter-header">
+    <div class="section-tag">The big picture</div>
+    <div class="section-title">One paragraph, plain English</div>
+    <div class="divider"></div>
+  </div>
+  <div class="lead-para">
+    AngluPol is a complete online platform for teaching English vocabulary to Polish-speaking
+    students. A teacher signs in, adds their class, and every student gets their own private
+    link — there are no accounts or passwords for students to remember. Students practice with
+    four kinds of exercises (flashcards, memory pairs, quizzes and fill-in-the-blank), and the
+    platform learns from every answer: it remembers which words each student finds hard and
+    brings each word back at exactly the right moment, just before they would forget it. From
+    the teacher side, you can prepare word lists and assignments, watch students practice live
+    as it happens, and see at a glance who is thriving and who quietly needs help. It works on
+    any phone, tablet or laptop with a browser, and it is ready to use today.
+  </div>
+
+  <!-- 2 · What you can do with it -->
+  <div class="chapter-header">
+    <div class="section-tag">What you can do with it</div>
+    <div class="section-title">A walkthrough by role</div>
+    <div class="section-lede">
+      Every screenshot below is taken from the live system, running on real demo data.
+    </div>
+    <div class="divider"></div>
+  </div>
+
+  <!-- Teacher -->
+  <div class="role-head">
+    <div class="role-title">For the teacher <span class="dot">—</span> run the whole class from one place</div>
+    <div class="role-sub">Sign in once with your teacher email and password; everything else happens in the browser.</div>
+  </div>
+
+  <div class="cap-card">
+    <div class="cap-head">
+      <div class="cap-num">1</div>
+      <div>
+        <div class="cap-title">See your whole class at a glance</div>
+        <div class="cap-text">Open the dashboard and immediately see how many students are active, what reviews are due
+        today, accuracy over the last 24 hours, and — most importantly — a "needs attention" list that names exactly
+        who is struggling, falling quiet, or piling up reviews, with the reason why.</div>
+      </div>
+    </div>
+    <div class="shot"><img src="assets/02-teacher-dashboard.png" alt="Teacher dashboard with class statistics and needs-attention signals"></div>
+    <div class="shot-caption"><b>Dashboard</b> — class numbers, today's reviews, and coaching signals that point you to the students who need help right now.</div>
+  </div>
+
+  <div class="cap-card">
+    <div class="cap-head">
+      <div class="cap-num">2</div>
+      <div>
+        <div class="cap-title">Build your class in seconds — and hand each student a private link</div>
+        <div class="cap-text">Create a class list by typing names. Each student automatically gets a private link that
+        works like a key: no username, no password, nothing to forget. You can see everyone's level, progress and
+        streaks in one table, and replace or switch off any link at any time.</div>
+      </div>
+    </div>
+    <div class="shot"><img src="assets/03-teacher-students.png" alt="Students list with levels, motivation and status"></div>
+    <div class="shot-caption"><b>Students</b> — your class list with progress, motivation and due reviews per student; each row links to a full profile.</div>
+  </div>
+
+  <div class="cap-card">
+    <div class="cap-head">
+      <div class="cap-num">3</div>
+      <div>
+        <div class="cap-title">A serious vocabulary library is already built in</div>
+        <div class="cap-text">Over 15,000 English word meanings with Polish translations, difficulty badges (A1–C2),
+        topic categories and example sentences — searchable in seconds. Group words into your own sets, and teach the
+        tricky cases properly: a word like "bank" is stored as three separate meanings, each learned and tracked on
+        its own.</div>
+      </div>
+    </div>
+    <div class="shot"><img src="assets/04-teacher-vocabulary.png" alt="Vocabulary browser with search, categories and CEFR filters"></div>
+    <div class="shot-caption"><b>Vocabulary</b> — instant search with level filters and categories; every entry shows the Polish translation, level and an example sentence.</div>
+  </div>
+
+  <div class="cap-card">
+    <div class="cap-head">
+      <div class="cap-num">4</div>
+      <div>
+        <div class="cap-title">Create activities and hand them out</div>
+        <div class="cap-text">Pick a type — flashcards, memory pairs, quiz or fill-in-the-blank — choose the words (a
+        set, a level, a topic, or words a specific student finds hard), check the word-count preview, and save. Then
+        assign it to one student or the whole class with a due date. The assignment appears on their dashboard the
+        next time they open their link.</div>
+      </div>
+    </div>
+    <div class="shot"><img src="assets/05-teacher-activities.png" alt="Activities list with types, word counts and assign buttons"></div>
+    <div class="shot-caption"><b>Activities</b> — your bank of ready-made practice; the Assign button attaches any activity to a student with a due date.</div>
+  </div>
+
+  <div class="cap-card">
+    <div class="cap-head">
+      <div class="cap-num">5</div>
+      <div>
+        <div class="cap-title">Watch practice as it happens</div>
+        <div class="cap-text">Open the live monitor during a lesson and watch the exact card a student sees, their
+        answers and their score — updating in real time. It is deliberately not a video or screen share: no cameras,
+        no microphones, just the learning itself. Quiet students get seen; struggling students get caught early.</div>
+      </div>
+    </div>
+    <div class="shot"><img src="assets/06-teacher-monitor-live.png" alt="Live monitor showing a student's flashcards session in real time"></div>
+    <div class="shot-caption"><b>Live monitor</b> — a real student mid-practice: the card on screen, item 2 of 10, one correct answer so far, and the event trail underneath.</div>
+  </div>
+
+  <!-- Student -->
+  <div class="role-head">
+    <div class="role-title">For the student <span class="dot">—</span> tap the link and start learning</div>
+    <div class="role-sub">No sign-up screen, ever. The private link opens straight onto a personal dashboard.</div>
+  </div>
+
+  <div class="cap-card">
+    <div class="split">
+      <div class="split-media"><div class="shot"><img src="assets/10-student-mobile.png" alt="Student dashboard on a phone"></div></div>
+      <div class="split-text">
+        <div class="cap-title" style="margin-bottom:6px;">One private link — nothing to remember</div>
+        <div class="cap-text" style="margin-bottom:8px;">The teacher sends one secret link; tapping it opens the
+        student's own dashboard. It works the same on a phone at the bus stop or a laptop in class, and the layout
+        adapts itself to the screen.</div>
+        <div class="cap-title" style="margin-bottom:6px;">Progress that feels like a game</div>
+        <div class="cap-text">Experience points, levels, daily streaks and eight achievement badges keep motivation
+        up — and a simple "due for review" card tells the student exactly what to do next, without anyone having to
+        explain the system.</div>
+      </div>
+    </div>
+    <div class="shot-caption"><b>Student dashboard on a phone</b> — level ring, streak, and badges at the top; today's reviews and assignments right below.</div>
+  </div>
+
+  <div class="cap-card">
+    <div class="cap-head">
+      <div class="cap-num">✓</div>
+      <div>
+        <div class="cap-title">Practice four ways, in both directions</div>
+        <div class="cap-text">Flashcards flip between English and Polish; memory pairs make matching a game; quizzes
+        offer multiple choice; fill-in-the-blank completes real sentences. Every answer quietly teaches the system
+        how well the word is known and when it should come back. Wrong turns in memory are treated as practice, not
+        punishment.</div>
+      </div>
+    </div>
+    <div class="duo">
+      <div class="shot"><img src="assets/08-student-flashcards-revealed.png" alt="Flashcards with self-grading buttons"></div>
+      <div class="shot"><img src="assets/09-student-memory-flipped.png" alt="Memory pairs board mid-game"></div>
+    </div>
+    <div class="shot-caption"><b>Flashcards</b> — reveal, then honestly rate yourself (Again / Hard / Good / Easy). &nbsp;<b>Memory</b> — find the English–Polish pairs; the score strip keeps it playful.</div>
+  </div>
+
+  <!-- 3 · Requirement checklist -->
+  <div class="chapter-header">
+    <div class="section-tag">Was it delivered?</div>
+    <div class="section-title">The requirement checklist, in plain language</div>
+    <div class="section-lede">
+      Everything the original agreement asked for, translated out of technical language —
+      and an honest answer for each line.
+    </div>
+    <div class="divider"></div>
+  </div>
+
+  <table class="checklist">
+    <thead>
+      <tr><th>What was asked for</th><th>Delivered?</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="ask">A complete learning platform — teacher side, student practice, and a live classroom view (not a prototype)</td><td class="ans"><span class="pill pill-yes">YES</span>All three sides are live and working together.</td></tr>
+      <tr><td class="ask">A large built-in English–Polish vocabulary library with difficulty levels (A1–C2), topic categories and example sentences</td><td class="ans"><span class="pill pill-yes">YES</span>Over 15,000 word meanings, ready to search and teach.</td></tr>
+      <tr><td class="ask">Word meanings handled properly — e.g. "bank" the money place, "bank" the river side, each learned separately</td><td class="ans"><span class="pill pill-yes">YES</span>Each meaning has its own translation, level, example and progress.</td></tr>
+      <tr><td class="ask">Four practice activities: flashcards, memory pairs, multiple-choice quiz, fill-in-the-blank</td><td class="ans"><span class="pill pill-yes">YES</span>All four are live, on every device size.</td></tr>
+      <tr><td class="ask">Smart review scheduling — each word comes back just before a student would forget it</td><td class="ans"><span class="pill pill-yes">YES</span>The engine tracks every word per student and plans the reviews.</td></tr>
+      <tr><td class="ask">Students join with a private link — no accounts, no passwords</td><td class="ans"><span class="pill pill-yes">YES</span>Links are secret, can't be guessed, and can be replaced anytime.</td></tr>
+      <tr><td class="ask">Activity links that can be permanent, expire on a date, or work only once</td><td class="ans"><span class="pill pill-yes">YES</span>All three behaviours are supported and enforced.</td></tr>
+      <tr><td class="ask">A teacher dashboard with real class statistics</td><td class="ans"><span class="pill pill-yes">YES</span>Plus "needs attention" coaching signals that explain themselves.</td></tr>
+      <tr><td class="ask">Live monitoring of student practice — watching learning, not watching people</td><td class="ans"><span class="pill pill-yes">YES</span>Real-time, and deliberately no cameras or microphones anywhere.</td></tr>
+      <tr><td class="ask">Word sets, an activity builder with a word-count preview, and assignments with due dates</td><td class="ans"><span class="pill pill-yes">YES</span>Create, preview, assign, extend, cancel or reopen.</td></tr>
+      <tr><td class="ask">Teacher controls: mark words known/unknown, reset or adjust any student's progress</td><td class="ans"><span class="pill pill-yes">YES</span>Full override controls on every student profile.</td></tr>
+      <tr><td class="ask">Import and export of data (CSV / Excel / JSON)</td><td class="ans"><span class="pill pill-note">YES, WITH A NOTE</span><span class="note">Vocabulary moves freely in and out. Student records are never exported — deliberately, for privacy.</span></td></tr>
+      <tr><td class="ask">Works on phones, tablets and laptops</td><td class="ans"><span class="pill pill-yes">YES</span>Designed for phones first, comfortable on big screens.</td></tr>
+      <tr><td class="ask">Automatic backups that can genuinely be restored</td><td class="ans"><span class="pill pill-note">YES, WITH A NOTE</span><span class="note">Backups run on a schedule — and we proved they work by performing a full practice restore.</span></td></tr>
+      <tr><td class="ask">Security: secret student links, a protected teacher account, protection against common web attacks</td><td class="ans"><span class="pill pill-yes">YES</span>Checked line by line during a dedicated security review.</td></tr>
+      <tr><td class="ask">A production-grade database before real students enroll</td><td class="ans"><span class="pill pill-no">NOT YET — PLANNED</span><span class="note">Before real students start using the platform, we move the data to the production-grade version. This is a prepared, scheduled step — not done yet, and worth planning together (see "What's next").</span></td></tr>
+      <tr><td class="ask">Automated test scripts</td><td class="ans"><span class="pill pill-note">YES, WITH A NOTE</span><span class="note">We verified everything by hand across every screen and device. The next phase adds automated tests, so future changes can be checked automatically.</span></td></tr>
+      <tr><td class="ask">Audio / pronunciation playback</td><td class="ans"><span class="pill pill-no">NOT INCLUDED</span><span class="note">Agreed exclusion from the original scope — nothing was dropped, it was never part of the plan.</span></td></tr>
+    </tbody>
+  </table>
+
+  <!-- 4 · Quick start -->
+  <div class="chapter-header">
+    <div class="section-tag">Quick start</div>
+    <div class="section-title">Your first class, in six steps</div>
+    <div class="section-lede">From an empty system to watching a student practice — about ten minutes.</div>
+    <div class="divider"></div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-body">
+      <div class="step-title">Log in as the teacher</div>
+      <div class="step-text">Open the platform and choose "Teacher login". Sign in with the teacher email and password you were given. You can change the password any time in Settings.</div>
+    </div>
+    <div class="step-shot"><img src="assets/01-teacher-login.png" alt="Teacher login screen"></div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-body">
+      <div class="step-title">Add a student</div>
+      <div class="step-text">Go to Students, press "Add student" and type a name, for example "Alice Kowalska". That is the entire setup — no email, no password, no confirmation loops.</div>
+    </div>
+    <div class="step-shot"><img src="assets/03-teacher-students.png" alt="Students list"></div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-body">
+      <div class="step-title">Hand over the private link</div>
+      <div class="step-text">The platform creates a secret link for that student. Copy it once and send it to them by chat or email. The link is their key — anyone who has it is in, anyone who doesn't, isn't.</div>
+    </div>
+    <div class="step-shot"><img src="assets/10-student-mobile.png" alt="Student opening their private link on a phone"></div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">4</div>
+    <div class="step-body">
+      <div class="step-title">Create a practice activity</div>
+      <div class="step-text">Go to Activities, press "Create activity". Pick a type (flashcards, memory, quiz or fill-in-the-blank), choose the words, check the word-count preview, and save.</div>
+    </div>
+    <div class="step-shot"><img src="assets/05-teacher-activities.png" alt="Activities list"></div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">5</div>
+    <div class="step-body">
+      <div class="step-title">Assign it</div>
+      <div class="step-text">Press Assign, choose the student and a due date. The assignment is waiting on their dashboard the next time they open their link — they just press Start.</div>
+    </div>
+    <div class="step-shot"><img src="assets/07-student-dashboard.png" alt="Student dashboard with assignment"></div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">6</div>
+    <div class="step-body">
+      <div class="step-title">Watch it live</div>
+      <div class="step-text">While they practice, open Live monitor. You see the exact card on their screen, every answer, and their score — as it happens. That's the whole loop.</div>
+    </div>
+    <div class="step-shot"><img src="assets/06-teacher-monitor-live.png" alt="Live monitor"></div>
+  </div>
+
+  <!-- 5 · What's next -->
+  <div class="chapter-header">
+    <div class="section-tag">What's next</div>
+    <div class="section-title">Open items — and the recommended next step for each</div>
+    <div class="divider"></div>
+  </div>
+
+  <div class="next-card">
+    <div class="next-icon">1</div>
+    <div>
+      <div class="next-title">Move to the production-grade database</div>
+      <div class="next-text">Everything you have seen runs on a development-grade database — perfect for daily use and demos, but before real students start, the data should live on the production-grade version. The move is prepared and rehearsed; it needs one short scheduled window, typically under an hour.</div>
+      <div class="next-step"><b>Next step:</b> pick a date with us and we run the move — it's a planned step, not a worry.</div>
+    </div>
+  </div>
+
+  <div class="next-card">
+    <div class="next-icon">2</div>
+    <div>
+      <div class="next-title">Add automated tests</div>
+      <div class="next-text">Today, every feature was verified by hand across every screen and device. An automated test pack would let the platform re-check itself after each future change, keeping updates fast and safe.</div>
+      <div class="next-step"><b>Next step:</b> we add the test pack as the first task of the maintenance phase.</div>
+    </div>
+  </div>
+
+  <div class="next-card">
+    <div class="next-icon">3</div>
+    <div>
+      <div class="next-title">Keep enriching example sentences</div>
+      <div class="next-text">The most-used words already have hand-picked, natural example sentences. Rarer words currently use simple generated ones — correct, but plain. We can keep upgrading the words your students actually meet most.</div>
+      <div class="next-step"><b>Next step:</b> each term, we refresh the top words based on real student activity.</div>
+    </div>
+  </div>
+
+  <!-- 6 · Support & data safety -->
+  <div class="chapter-header">
+    <div class="section-tag">Support &amp; data safety</div>
+    <div class="section-title">Looking after you and your data</div>
+    <div class="divider"></div>
+  </div>
+
+  <div class="support-box">
+    Your data is backed up automatically on a regular schedule — and we don't just take backups,
+    we regularly practice restoring from them, so a recovery is a routine task rather than an
+    emergency. Students don't have accounts: each one gets a private link that is randomly
+    generated and can't be guessed, and you can replace or switch off any link at any moment.
+    Students can only ever see their own words and scores — never each other's. The teacher
+    account is protected by a password only you hold, and changing it takes one click in
+    Settings. If anything breaks or looks wrong, contact <b>Muhammad Hamza Mushtaq</b> — most
+    issues can be diagnosed and fixed the same day, and in the unlikely event that data is ever
+    lost, we restore from the most recent backup.
+  </div>
+
+  <div class="closing">
+    <div>
+      <div class="who">Muhammad Hamza Mushtaq</div>
+      <div class="what">Client Summary · AngluPol Learning Platform · September 2026</div>
+    </div>
+    <div class="sign">Ready for your first class</div>
+  </div>
+
+</div>
+
+</body>
+</html>
