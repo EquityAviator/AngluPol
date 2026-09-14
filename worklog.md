@@ -474,3 +474,21 @@ Stage Summary:
 - DELIVERABLE: /home/z/my-project/client-doc/summary/AngluPol_Client_Summary.pdf — 8-page A4 plain-language Client Summary (cover, one-paragraph summary, Teacher×5 + Student×2 capability cards with live screenshots, 18-row delivery checklist, 6-step quick start, 3 open items with next steps, support & data safety, author block), authored to Muhammad Hamza Mushtaq, unbranded.
 - HTML source: client-doc/summary/client-summary.html (+ assets/ 12 screenshots, preview/ page renders). Companion to the 38-page AngluPol_Client_Documentation.pdf.
 - Demo-data note: student "abc" permanently renamed "Celina Wisniewska" (improves all future demos); one flashcards session left ACTIVE from the live-monitor capture (harmless, resumable).
+
+---
+Task ID: git-push-1
+Agent: Z.ai Code (main)
+Task: Push project to GitHub (EquityAviator/AngluPol) with README demo link
+
+Work Log:
+- Set git identity: EquityAviator <kpopmusicspectro341@gmail.com>
+- Untracked sensitive/local artifacts: .env, db/custom.db, backups/, .zscripts/, tool-results/ (42 files); hardened .gitignore
+- Committed cleanup + added live demo link (https://anglupol.space-z.ai) to README
+- Added remote origin https://github.com/EquityAviator/AngluPol.git
+- Pushed main via one-time credential helper (token NOT persisted in .git/config or disk)
+- Verified: remote main SHA == local HEAD (8ffefbd2), repo ~420 project files
+
+Stage Summary:
+- GitHub repo live: https://github.com/EquityAviator/AngluPol (branch main, tracking origin/main)
+- README shows live demo link at top
+- Recommended to user: revoke/regenerate the PAT since it was shared in chat
