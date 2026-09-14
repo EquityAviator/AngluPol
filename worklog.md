@@ -505,3 +505,21 @@ Work Log:
 
 Stage Summary:
 - GitHub now has: main @ 7643813 + tag AngluPol-V1 (first stable release marker)
+
+---
+Task ID: git-readme-v1-2
+Agent: Z.ai Code (main)
+Task: README branding (logo + overview gallery), push under AngluPol-V1
+
+Work Log:
+- Found placeholder Z-mark at public/logo.svg; generated real AngluPol brand logo
+  via image-generation (crimson badge, A speech-bubble monogram) -> client-doc/assets/anglupol-logo.png
+- README: centered logo above title; new Overview section after Live demo with
+  3 captioned galleries: teacher studio (6 shots), student experience (4 shots),
+  system design (architecture + 2 coverage charts)
+- Committed 84b3cb0, pushed main; force-moved tag AngluPol-V1 -> 84b3cb0 (972f0de)
+- Verified via git ls-remote (main and tag deref match)
+
+Stage Summary:
+- GitHub README now has logo, demo link, and full visual overview
+- Tag AngluPol-V1 points at the branded README commit
