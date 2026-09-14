@@ -11,6 +11,10 @@ Docker Compose deployment with automatic HTTPS).
 Built per the 50-requirement spec in
 `upload/English_Polish_Learning_Platform_Detailed_Requirements.docx`.
 
+## 🌐 Live demo
+
+Check out the live demo here: **[https://anglupol.space-z.ai](https://anglupol.space-z.ai)**
+
 ## Quickstart (development)
 
 ```bash
