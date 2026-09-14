@@ -1,3 +1,7 @@
+<div align="center">
+  <img src="client-doc/assets/anglupol-logo.png" alt="AngluPol logo" width="140"/>
+</div>
+
 # AngluPol — English–Polish Personalized English Learning Platform
 
 A production-ready platform for teaching English vocabulary to Polish-speaking
@@ -14,6 +18,55 @@ Built per the 50-requirement spec in
 ## 🌐 Live demo
 
 Check out the live demo here: **[https://anglupol.space-z.ai](https://anglupol.space-z.ai)**
+
+## 📸 Overview
+
+A visual tour of the whole system — the teacher studio, the accountless student
+app, realtime monitoring, and the core system design artifacts.
+
+### Teacher studio
+
+<table>
+<tr>
+<td align="center" width="50%"><img src="client-doc/summary/assets/01-teacher-login.png" alt="Teacher login screen" width="420"/><br/><sub><b>Teacher login</b> — secure account access</sub></td>
+<td align="center" width="50%"><img src="client-doc/summary/assets/02-teacher-dashboard.png" alt="Teacher dashboard" width="420"/><br/><sub><b>Dashboard</b> — classes, schedule &amp; XP leaderboard</sub></td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="client-doc/summary/assets/03-teacher-students.png" alt="Student management" width="420"/><br/><sub><b>Students</b> — private links &amp; progress</sub></td>
+<td align="center" width="50%"><img src="client-doc/summary/assets/04-teacher-vocabulary.png" alt="Vocabulary browser" width="420"/><br/><sub><b>Vocabulary</b> — ~15.6k senses with translations</sub></td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="client-doc/summary/assets/05-teacher-activities.png" alt="Activity assignment" width="420"/><br/><sub><b>Activities</b> — assign Flashcards, Memory, Quiz, Fill-in-the-Blank</sub></td>
+<td align="center" width="50%"><img src="client-doc/summary/assets/06-teacher-monitor-live.png" alt="Live monitor" width="420"/><br/><sub><b>Live monitor</b> — realtime student mirroring</sub></td>
+</tr>
+</table>
+
+### Student experience
+
+<table>
+<tr>
+<td align="center" width="50%"><img src="client-doc/summary/assets/07-student-dashboard.png" alt="Student dashboard" width="420"/><br/><sub><b>Student dashboard</b> — no account needed, opens from a private URL</sub></td>
+<td align="center" width="50%"><img src="client-doc/summary/assets/08-student-flashcards.png" alt="Flashcards activity" width="420"/><br/><sub><b>Flashcards</b> — bidirectional EN ⇄ PL practice</sub></td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="client-doc/summary/assets/09-student-memory.png" alt="Memory matching game" width="420"/><br/><sub><b>Memory</b> — match English–Polish pairs</sub></td>
+<td align="center" width="50%"><img src="client-doc/summary/assets/10-student-mobile.png" alt="Mobile view" width="420"/><br/><sub><b>Mobile-first</b> — works on any device</sub></td>
+</tr>
+</table>
+
+### System design
+
+<table>
+<tr>
+<td align="center"><img src="client-doc/assets/architecture.png" alt="Architecture diagram" width="460"/><br/><sub><b>Architecture</b> — shared FSRS core vs. activity modules</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="client-doc/assets/chart_coverage.png" alt="Vocabulary coverage chart" width="460"/><br/><sub><b>Vocabulary coverage</b></sub></td>
+</tr>
+<tr>
+<td align="center"><img src="client-doc/assets/chart_requirements.png" alt="Requirements coverage chart" width="460"/><br/><sub><b>Requirements coverage</b></sub></td>
+</tr>
+</table>
 
 ## Quickstart (development)
 
