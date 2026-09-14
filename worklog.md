@@ -492,3 +492,16 @@ Stage Summary:
 - GitHub repo live: https://github.com/EquityAviator/AngluPol (branch main, tracking origin/main)
 - README shows live demo link at top
 - Recommended to user: revoke/regenerate the PAT since it was shared in chat
+
+---
+Task ID: git-tag-1
+Agent: Z.ai Code (main)
+Task: Tag release as AngluPol-V1 and push to GitHub
+
+Work Log:
+- Pushed pending worklog commit (7643813) to origin/main
+- Created annotated tag AngluPol-V1 with release notes
+- Pushed tag to origin; verified via git ls-remote
+
+Stage Summary:
+- GitHub now has: main @ 7643813 + tag AngluPol-V1 (first stable release marker)
