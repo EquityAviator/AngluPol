@@ -19,6 +19,11 @@ Built per the 50-requirement spec in
 
 Check out the live demo here: **[https://anglupol.space-z.ai](https://anglupol.space-z.ai)**
 
+**Demo Credentials (Teacher Login)**
+
+- **Login:** `teacher@anglopol.local`
+- **Password:** `AngluPol2024!`
+
 ## 📸 Overview
 
 A visual tour of the whole system — the teacher studio, the accountless student
