@@ -4,6 +4,12 @@
 
 # AngluPol — English–Polish Personalized English Learning Platform
 
+[![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Prisma](https://img.shields.io/badge/Prisma-2D374E?style=flat-square&logo=prisma&logoColor=white)](https://www.prisma.io/)
+[![Bun](https://img.shields.io/badge/Bun-000000?style=flat-square&logo=bun&logoColor=white)](https://bun.sh/)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)](docs/DEPLOY.md)
+[![FSRS-4.5](https://img.shields.io/badge/spaced%20repetition-FSRS--4.5-16a34a?style=flat-square)](docs/FSRS.md)
 A production-ready platform for teaching English vocabulary to Polish-speaking
 students: a teacher studio, accountless students with private URLs, four
 activity types driven by one shared FSRS spaced-repetition kernel, standardized
